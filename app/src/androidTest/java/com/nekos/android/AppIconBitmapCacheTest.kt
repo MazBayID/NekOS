@@ -35,7 +35,7 @@ class AppIconBitmapCacheTest {
         val first = results.first()
         assertNotNull(first)
         assertTrue(results.all { it === first })
-        assertSame(first, cache[app.iconCacheKey])
+        assertSame(first, cache[cache.cacheKey(app)])
     }
 
     @Test
