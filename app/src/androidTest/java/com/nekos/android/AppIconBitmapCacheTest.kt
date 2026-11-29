@@ -39,6 +39,14 @@ class AppIconBitmapCacheTest {
     }
 
     @Test
+    fun initialTintColorIsUsedForIconCacheIdentity() {
+        val selectedColor = 0xFF2563EBL
+        val cache = AppIconBitmapCache(context, initialTintColorArgb = selectedColor)
+
+        assertTrue(cache.cacheKey("test-app").endsWith("ff2563eb"))
+    }
+
+    @Test
     fun densityChangeMakesTheAppCatalogDifferent() {
         val app = createTestApp()
         val refreshedApp = app.copy(iconDensityDpi = app.iconDensityDpi + 1)

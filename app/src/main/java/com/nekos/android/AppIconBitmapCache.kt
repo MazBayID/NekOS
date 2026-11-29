@@ -52,12 +52,13 @@ internal fun isValidCachedIconDimensions(
 class AppIconBitmapCache(
     context: Context,
     maxSizeKb: Int = 4 * 1024,
-    private val maxDiskSizeBytes: Long = 32L * 1024L * 1024L
+    private val maxDiskSizeBytes: Long = 32L * 1024L * 1024L,
+    initialTintColorArgb: Long = DEFAULT_LAUNCHER_UI_COLOR
 ) {
     private val appContext = context.applicationContext
     private val diskDirectory = File(appContext.filesDir, "icon_cache")
     private val iconPackRepository = AppIconPackRepository(appContext)
-    @Volatile private var iconTintColorArgb: Int = DEFAULT_LAUNCHER_UI_COLOR.toInt()
+    @Volatile private var iconTintColorArgb: Int = normalizeLauncherUiColor(initialTintColorArgb).toInt()
     private val memoryCache = object : LruCache<String, ImageBitmap>(maxSizeKb) {
         override fun sizeOf(key: String, bitmap: ImageBitmap): Int =
             (bitmap.width * bitmap.height * 4 / 1024).coerceAtLeast(1)
