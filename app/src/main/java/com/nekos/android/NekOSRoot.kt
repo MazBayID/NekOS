@@ -92,10 +92,17 @@ internal fun NekOSRoot(
     val iconCatalogRepository = remember(context) { IconCatalogRepository(context) }
     val skinRepository = remember(context) { SkinRepository(context) }
     var installedSkins by remember(skinRepository) {
-        mutableStateOf(skinRepository.listInstalledSkins())
+        mutableStateOf(emptyList<InstalledSkin>())
     }
     var activeSkinId by remember(skinRepository) {
-        mutableStateOf(skinRepository.activeSkinId())
+        mutableStateOf("default")
+    }
+    LaunchedEffect(skinRepository) {
+        val initialSkinState = withContext(Dispatchers.IO) {
+            skinRepository.listInstalledSkins() to skinRepository.activeSkinId()
+        }
+        installedSkins = initialSkinState.first
+        activeSkinId = initialSkinState.second
     }
     var officialStoreSkins by remember { mutableStateOf(emptyList<OfficialStoreSkin>()) }
     var isOfficialStoreLoading by remember { mutableStateOf(false) }
@@ -141,7 +148,7 @@ internal fun NekOSRoot(
                 // Ensure the Store UI immediately reflects that this order is terminal.
                 pendingStoreSkinIds = pendingStoreSkinIds - skin.id
             } else if (result.success && result.installedSkinId != null) {
-                installedSkins = skinRepository.listInstalledSkins()
+                installedSkins = withContext(Dispatchers.IO) { skinRepository.listInstalledSkins() }
                 iconCatalogRepository.invalidateSkinCache()
             }
         }
@@ -1214,6 +1221,7 @@ internal fun NekOSRoot(
                     }
                 },
                 installedSkins = installedSkins,
+                skinRepository = skinRepository,
                 activeSkinId = activeSkinId,
                 officialStoreSkins = officialStoreSkins,
                 isOfficialStoreLoading = isOfficialStoreLoading,
@@ -1278,23 +1286,37 @@ internal fun NekOSRoot(
                     ))
                 },
                 onSelectSkin = { id ->
-                    if (skinRepository.setActiveSkin(id)) {
-                        activeSkinId = id
-                        iconCatalogRepository.invalidateSkinCache()
-                        installedSkins = skinRepository.listInstalledSkins()
-                        Toast.makeText(context, "Skin aktif: ${installedSkins.firstOrNull { it.id == id }?.name ?: id}", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, "Unable to activate this skin", Toast.LENGTH_SHORT).show()
+                    skinPickerScope.launch {
+                        val activated = withContext(Dispatchers.IO) { skinRepository.setActiveSkin(id) }
+                        if (activated) {
+                            activeSkinId = id
+                            iconCatalogRepository.invalidateSkinCache()
+                            installedSkins = withContext(Dispatchers.IO) {
+                                skinRepository.listInstalledSkins()
+                            }
+                            Toast.makeText(
+                                context,
+                                "Skin aktif: ${installedSkins.firstOrNull { it.id == id }?.name ?: id}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            Toast.makeText(context, "Unable to activate this skin", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 },
                 onDeleteSkin = { id ->
-                    if (skinRepository.deleteSkin(id)) {
-                        activeSkinId = skinRepository.activeSkinId()
-                        installedSkins = skinRepository.listInstalledSkins()
-                        iconCatalogRepository.invalidateSkinCache()
-                        Toast.makeText(context, "Skin removed", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, "Unable to remove this skin", Toast.LENGTH_SHORT).show()
+                    skinPickerScope.launch {
+                        val deleted = withContext(Dispatchers.IO) { skinRepository.deleteSkin(id) }
+                        if (deleted) {
+                            activeSkinId = withContext(Dispatchers.IO) { skinRepository.activeSkinId() }
+                            installedSkins = withContext(Dispatchers.IO) {
+                                skinRepository.listInstalledSkins()
+                            }
+                            iconCatalogRepository.invalidateSkinCache()
+                            Toast.makeText(context, "Skin removed", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Unable to remove this skin", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 },
                 onDismiss = { showSettings = false }
