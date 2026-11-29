@@ -738,9 +738,10 @@ internal fun NekOSSettingsDialog(
                                             modifier = Modifier.fillMaxWidth(),
                                             contentAlignment = Alignment.TopEnd
                                         ) {
-                                            if (skinBadgeIcon != null) {
+                                            val badgeIcon = skinBadgeIcon
+                                            if (badgeIcon != null) {
                                                 Image(
-                                                    bitmap = skinBadgeIcon,
+                                                    bitmap = badgeIcon,
                                                     contentDescription = "${skin.name} preview",
                                                     colorFilter = ColorFilter.tint(sharedUiTint),
                                                     modifier = Modifier
