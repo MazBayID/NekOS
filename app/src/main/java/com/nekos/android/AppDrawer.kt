@@ -341,10 +341,10 @@ private fun AppGridItem(
             .launcherItemSemantics(
                 appLabel = app.label,
                 onActivate = {
-                    onClick(currentItemCoordinates?.boundsInRoot() ?: Rect.Zero)
+                    onClick(itemCoordinates[0]?.boundsInRoot() ?: Rect.Zero)
                 },
                 onShowActions = {
-                    onLongPress(currentItemCoordinates?.boundsInRoot()?.center ?: Offset.Zero)
+                    onLongPress(itemCoordinates[0]?.boundsInRoot()?.center ?: Offset.Zero)
                     onLongPressEnd()
                 }
             ),
