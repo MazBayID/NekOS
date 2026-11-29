@@ -42,9 +42,11 @@ The current Store is not isolated in a single screen or class:
 - `NekOSSettingsDialog.kt` contains the Store page, Store action buttons, and remote preview loading.
 - `OfficialSkinPreviewLoader.kt` downloads Store preview images.
 - `PaymentProviderDialog.kt` exposes payment-provider selection.
+- `MidtransCheckoutDialog.kt` contains Midtrans WebView checkout and PayPal browser handoff.
+- Store-specific unit tests currently live in the shared `app/src/test` source set and will need to be moved to the regular flavor test source set or otherwise isolated when Store implementation files are moved.
 - The main manifest currently declares `android.permission.INTERNET`.
 
-This means removing only the Store card from Settings would be insufficient. The flavor boundary must cover the background reconciliation path and all Store-related UI/network code as well.
+This means removing only the Store card from Settings would be insufficient. The flavor boundary must cover the background reconciliation path, checkout UI, remote preview loading, all Store-related UI/network code, and Store-specific tests.
 
 The local `SkinInstaller` is a separate, archive-validation and installation path used for importing local skin ZIP files. It is not the Supabase downloader and should remain available in the F-Droid flavor.
 
@@ -53,12 +55,14 @@ The local `SkinInstaller` is a separate, archive-validation and installation pat
 - The project declares the MIT License.
 - The currently declared runtime dependencies are AndroidX / Jetpack Compose components and Reorderable 3.1.0. Reorderable is documented as Apache-2.0.
 - The imported Lawnicons app-filter mapping data is attributed to Apache-2.0, but the exact upstream commit SHA was not preserved. This provenance gap must be resolved or the affected imported data replaced before submission.
+- The app packages the `main_assets/icon_pack-v2` directory through its Gradle asset source set. Its README documents the icon catalog and describes bespoke and monogram artwork, but does not state an explicit asset license or provide source provenance for every artwork item. This needs a clear license/provenance record.
+- The app also packages the default skin assets under `app/src/main/assets/skins/default`, interface artwork under Android resources, and the Outfit font. The Outfit font has an SIL Open Font License 1.1 text in the repository; the remaining artwork still needs a source/license review.
 - The full asset inventory has not yet been verified. Every shipped image, icon, font, animation, wallpaper, and other non-code asset still needs a source/license review.
 - This pass did not identify a declared Firebase, analytics, or advertising dependency in `app/build.gradle.kts`; this is not a substitute for a complete transitive-dependency and source scan.
 
 ### Documentation consistency
 
-The app source is already at 1.0.1 / version code 6, but the README still says the latest published APK is 1.0.0 / version code 5. The 1.0.1 release note also still contains the pre-publication placeholder. These records must be synchronized before the submission proposal is opened.
+The app source is already at 1.0.1 / version code 6, but the README still says the latest published APK is 1.0.0 / version code 5. The 1.0.1 release note also still contains the pre-publication placeholder even though the GitHub Release now contains the signed APK and checksum. These records must be synchronized before the submission proposal is opened.
 
 ## Readiness status
 
@@ -67,11 +71,11 @@ The app source is already at 1.0.1 / version code 6, but the README still says t
 | Public source and app identity | Present | Preserve the existing application ID and release history |
 | Regular APK behavior | Existing release | Keep its Store and signing path unchanged |
 | F-Droid flavor | Not implemented | Add and isolate the flavor |
-| Store/network exclusion | Not complete | Remove Store code paths from F-Droid, including resume reconciliation |
+| Store/network exclusion | Not complete | Remove Store code paths from F-Droid, including resume reconciliation and checkout |
 | Local skin import | Existing implementation | Verify it still works in the F-Droid build |
 | Manifest permissions | INTERNET is in main manifest | Verify flavor-specific merged manifest |
 | Dependency licensing | Partial | Check full dependency tree and build-time tools |
-| Artwork/font licensing | Incomplete | Audit every shipped asset and provenance |
+| Artwork/font licensing | Incomplete | Establish icon-pack and remaining artwork provenance/licenses |
 | F-Droid build recipe | Not created | Add `com.nekos.android.yml` using an immutable source commit |
 | Fastlane metadata | Not complete | Prepare descriptions, icon, screenshots, and changelog |
 | F-Droid build validation | Not run | Test with fdroidserver/buildserver |
