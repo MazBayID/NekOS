@@ -69,7 +69,8 @@ class AppIconBitmapCache(
     private val keyLocks = KeyedMutex()
     // Disk persistence is rebuildable work: never make an icon wait for PNG compression or fsync.
     private val diskWriteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val diskWritesSincePrune = AtomicInteger(0)
+    private val diskWritesSincePrune = AtomicInteger(DISK_PRUNE_INTERVAL - 1)
+    private val diskPruneLock = Any()
 
     private val memoryState = CacheMemoryState()
 
