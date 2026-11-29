@@ -1,62 +1,99 @@
 # F-Droid Submission Readiness
 
-> Status: preparation only — **NekOS has not been submitted to or approved by F-Droid**.
+> Status: preparation only — NekOS has **not** been submitted to or approved by F-Droid.
 >
-> Last checked: 2026-11-29  
+> Audit date: 2026-11-29  
 > Upstream repository: https://github.com/MazBayID/NekOS  
 > Application ID: `com.nekos.android`  
-> Current upstream release: `1.0.0` (`versionCode = 5`)
+> Current upstream release: `1.0.1` (`versionCode = 6`)  
+> Audit branch: `fdroid/variant-preparation`
 
-This document tracks the work required before proposing NekOS for the official F-Droid repository. It is not an assertion that the app already meets every F-Droid inclusion requirement.
+This document records the current repository audit and the agreed preparation direction. It is not a claim of F-Droid compliance or approval.
 
-## Verified from the current source
+## Agreed edition strategy
 
-- The upstream repository is public and contains the Android application source.
-- The project declares the MIT License in the repository root.
-- The app module uses application ID `com.nekos.android`, version name `1.0.0`, and version code `5` on the current `main` branch.
-- The app's declared minimum Android version is API 26.
-- The currently listed runtime libraries are AndroidX / Jetpack Compose components and Reorderable. Reorderable is declared under Apache-2.0 in `THIRD_PARTY_NOTICES.md`.
-- The project includes third-party license texts for Reorderable and the imported Lawnicons app-filter mapping data.
-- Release signing credentials are read from environment variables. They are not required to be committed to the source repository.
-- The project uses Gradle Kotlin DSL, Android Gradle Plugin 8.7.3, Kotlin 2.0.21, Java 17, and Gradle 8.9 in the current CI workflow.
-- The repository does not currently include a Gradle Wrapper. This is not automatically disqualifying; F-Droid build metadata selects a build toolchain. The exact F-Droid build recipe must still be validated.
+NekOS will have two Gradle product flavors:
 
-## Required review before submission
+- **regular** — preserves the current upstream APK behavior, including Official Skin Store, checkout, payment providers, Supabase catalog/API, and official skin package downloads.
+- **fdroid** — excludes the Official Store, payment UI and transaction logic, Supabase client/backend calls, and Store-only preview downloads. Local skin ZIP import, validation, installation, selection, and removal remain available.
 
-- [ ] Review every runtime dependency and transitive dependency for FOSS licensing and compatibility with F-Droid inclusion policy.
-- [ ] Review the Official Store, purchase, checkout, download, and installation flows. Determine whether any service dependency, proprietary component, non-free network service, or other anti-feature must be removed, disabled, or declared.
-- [ ] Inspect all network requests, analytics, crash reporting, telemetry, update checks, and externally hosted assets. Document what the app contacts and why.
-- [ ] Verify that all assets shipped in the APK are original or have compatible, documented licenses. Keep source and attribution records for imported mapping data; the Lawnicons snapshot currently lacks an exact upstream commit SHA.
-- [ ] Confirm that the app can build entirely from the tagged source without private credentials, prebuilt binaries, or unavailable services.
-- [ ] Test a clean unsigned release build using the same Gradle / Android SDK versions and task configuration that will be declared in F-Droid metadata.
-- [ ] Verify whether the macrobenchmark module or any other project configuration needs to be excluded from the F-Droid build.
-- [ ] Prepare the F-Droid build metadata file `com.nekos.android.yml` in the `fdroiddata` repository, using a verified tag and commit.
-- [ ] Prepare Fastlane metadata under `fastlane/metadata/android/`, including accurate descriptions, icon, screenshots, and changelog.
-- [ ] Run the relevant fdroidserver metadata checks and build tests before opening a merge request.
-- [ ] Submit a merge request to the official `fdroiddata` repository and address reviewer feedback.
+The F-Droid build must not merely hide the Store entry point. Store network code and its runtime call paths must be absent from the F-Droid variant. The merged F-Droid manifest must also be checked to ensure that it does not request `android.permission.INTERNET` unless a separately justified F-Droid feature requires it.
 
-## Build and signing notes
+Both flavors are intended to retain the application ID `com.nekos.android`. The F-Droid flavor is the only flavor to be declared in the F-Droid build metadata. The two APKs therefore are alternatives, not side-by-side installations. F-Droid's signing key will normally differ from the upstream release key, so users switching an existing regular installation to the F-Droid-signed package may need to uninstall the former first; this can remove app data unless it is backed up.
 
-F-Droid normally builds the app from source and signs the resulting APK with F-Droid's signing key. Do not send the upstream release keystore, signing passwords, or GitHub Actions secrets to F-Droid.
+## Audit findings (read-only inspection)
 
-The current upstream release build can be configured without the private signing environment variables; in that case, the release APK is unsigned. This behavior must be confirmed by a clean build in the F-Droid-compatible environment before submission.
+### Build configuration
 
-A Gradle Wrapper is not a blanket requirement for F-Droid. The metadata must declare a supported Gradle build and the exact build-server toolchain; do not add a wrapper solely on the assumption that F-Droid requires one.
+- Application ID: `com.nekos.android`.
+- Current source version: `1.0.1`, version code `6`.
+- Minimum SDK: API 26; target and compile SDK: 35.
+- Android Gradle Plugin: 8.7.3; Kotlin: 2.0.21; Java: 17; CI uses Gradle 8.9.
+- The app module currently has no product flavors. The build configuration must be extended before a flavor-specific F-Droid build can be declared.
+- The repository does not include a Gradle Wrapper. This is not automatically a blocker; the F-Droid build metadata must declare and validate a compatible build toolchain.
+- The existing release workflow builds and signs the regular release APK. It does not yet build or test an F-Droid flavor.
 
-## Version consistency
+### Store and network boundary
 
-The current `main` source declares `1.0.0` / version code `5`. The root README and release note should agree with that release. Historical release notes, such as `docs/releases/v0.7.1.md`, should remain historical and must not be rewritten to describe the current release.
+The current Store is not isolated in a single screen or class:
 
-Before submission, use an immutable release tag and verify that the tag's source, version name, version code, and changelog all refer to the same release.
+- `OfficialSkinStoreClient.kt` calls a Supabase Edge Function and Supabase Storage, sends the Android ID, handles catalog/ownership/purchase/status/cancellation/download requests, and installs downloaded skin archives.
+- `NekOSRoot.kt` owns Store state and invokes pending-payment reconciliation when the launcher resumes. It also calls the Store client for catalog refresh, purchase, cancellation, payment checks, and installation.
+- `NekOSSettingsDialog.kt` contains the Store page, Store action buttons, and remote preview loading.
+- `OfficialSkinPreviewLoader.kt` downloads Store preview images.
+- `PaymentProviderDialog.kt` exposes payment-provider selection.
+- The main manifest currently declares `android.permission.INTERNET`.
+
+This means removing only the Store card from Settings would be insufficient. The flavor boundary must cover the background reconciliation path and all Store-related UI/network code as well.
+
+The local `SkinInstaller` is a separate, archive-validation and installation path used for importing local skin ZIP files. It is not the Supabase downloader and should remain available in the F-Droid flavor.
+
+### Dependencies and licensing
+
+- The project declares the MIT License.
+- The currently declared runtime dependencies are AndroidX / Jetpack Compose components and Reorderable 3.1.0. Reorderable is documented as Apache-2.0.
+- The imported Lawnicons app-filter mapping data is attributed to Apache-2.0, but the exact upstream commit SHA was not preserved. This provenance gap must be resolved or the affected imported data replaced before submission.
+- The full asset inventory has not yet been verified. Every shipped image, icon, font, animation, wallpaper, and other non-code asset still needs a source/license review.
+- This pass did not identify a declared Firebase, analytics, or advertising dependency in `app/build.gradle.kts`; this is not a substitute for a complete transitive-dependency and source scan.
+
+### Documentation consistency
+
+The app source is already at 1.0.1 / version code 6, but the README still says the latest published APK is 1.0.0 / version code 5. The 1.0.1 release note also still contains the pre-publication placeholder. These records must be synchronized before the submission proposal is opened.
+
+## Readiness status
+
+| Area | Current status | Remaining work |
+| --- | --- | --- |
+| Public source and app identity | Present | Preserve the existing application ID and release history |
+| Regular APK behavior | Existing release | Keep its Store and signing path unchanged |
+| F-Droid flavor | Not implemented | Add and isolate the flavor |
+| Store/network exclusion | Not complete | Remove Store code paths from F-Droid, including resume reconciliation |
+| Local skin import | Existing implementation | Verify it still works in the F-Droid build |
+| Manifest permissions | INTERNET is in main manifest | Verify flavor-specific merged manifest |
+| Dependency licensing | Partial | Check full dependency tree and build-time tools |
+| Artwork/font licensing | Incomplete | Audit every shipped asset and provenance |
+| F-Droid build recipe | Not created | Add `com.nekos.android.yml` using an immutable source commit |
+| Fastlane metadata | Not complete | Prepare descriptions, icon, screenshots, and changelog |
+| F-Droid build validation | Not run | Test with fdroidserver/buildserver |
+| Submission | Not submitted | Open fdroiddata merge request only after checks pass |
+
+## Staged preparation plan
+
+1. **Documentation and audit record:** keep this audit current and reconcile stale release documentation.
+2. **Flavor architecture:** isolate the Official Store behind flavor-specific source code so the regular APK remains unchanged and the F-Droid APK has no Store/backend implementation.
+3. **Build and regression checks:** build both variants; test Store behavior in regular; verify no Store UI, network calls, INTERNET permission, or transaction code in F-Droid; verify local skin import and core launcher features in both.
+4. **License and asset review:** establish provenance and compatible licenses for all shipped content and dependencies.
+5. **F-Droid metadata:** prepare the recipe and Fastlane metadata from an immutable tagged source commit.
+6. **F-Droid validation and submission:** run fdroidserver checks/builds, then open a merge request to the official fdroiddata repository and address maintainer feedback.
 
 ## Official references
 
-- [F-Droid quick start submission guide](https://f-droid.org/en/docs/Submitting_to_F-Droid_Quick_Start_Guide/)
-- [F-Droid inclusion policy](https://f-droid.org/en/docs/Inclusion_Policy/)
-- [F-Droid build metadata reference](https://f-droid.org/en/docs/Build_Metadata_Reference/)
-- [F-Droid reproducible builds](https://f-droid.org/en/docs/Reproducible_Builds/)
+- [F-Droid Inclusion Policy](https://f-droid.org/en/docs/Inclusion_Policy/)
+- [F-Droid Build Metadata Reference](https://f-droid.org/en/docs/Build_Metadata_Reference/)
+- [F-Droid Submission Quick Start](https://f-droid.org/en/docs/Submitting_to_F-Droid_Quick_Start_Guide/)
+- [F-Droid Reproducible Builds](https://f-droid.org/en/docs/Reproducible_Builds/)
 - [Official fdroiddata repository](https://gitlab.com/fdroid/fdroiddata)
 
 ## Important distinction
 
-Passing a local Android build, GitHub Actions, or upstream release checks does not mean F-Droid has accepted the app. Inclusion depends on F-Droid's own source, licensing, policy, metadata, and build review.
+A successful Android or GitHub Actions build does not mean F-Droid has accepted the app. Inclusion depends on F-Droid's independent source, license, build, metadata, and policy review.
