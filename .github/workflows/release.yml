@@ -53,7 +53,9 @@ jobs:
         run: gradle assembleRelease testDebugUnitTest lintDebug -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/35.0.0/aapt2" --stacktrace
 
   release:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    # Run the signed release verification for trusted same-repository PRs too.
+    # Fork PRs remain untrusted and never receive signing secrets.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     name: Build, sign, and verify APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -74,8 +76,10 @@ jobs:
           VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)"
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
             EXPECTED_TAG="$GITHUB_REF_NAME"
-          else
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             EXPECTED_TAG="${{ inputs.release_tag }}"
+          else
+            EXPECTED_TAG="v1.0.0"
           fi
           if [[ -z "$VERSION_NAME" || "v${VERSION_NAME}" != "$EXPECTED_TAG" ]]; then
             echo "Requested tag $EXPECTED_TAG does not match app version ${VERSION_NAME:-<missing>}."
@@ -162,6 +166,45 @@ jobs:
           fi
           echo "Signing certificate continuity verified."
           sha256sum "$APK" | tee app-release.sha256
+
+      - name: Download v0.7.1 APK for API 26 upgrade test
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://github.com/MazBayID/NekOS/releases/download/v0.7.1/app-release.apk" \
+            --output "$RUNNER_TEMP/nekos-v0.7.1.apk"
+          test -s "$RUNNER_TEMP/nekos-v0.7.1.apk"
+
+      - name: Test R8 Release APK and in-place upgrade on Android API 26
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 26
+          target: default
+          arch: x86
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            adb install "${{ runner.temp }}/nekos-v0.7.1.apk"
+            adb shell pm path com.nekos.android
+            adb shell monkey -p com.nekos.android 1
+            sleep 8
+            adb shell pidof com.nekos.android
+            ! adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION" || { echo "NekOS v0.7.1 crashed on Android API 26."; exit 1; }
+
+            adb install -r app/build/outputs/apk/release/app-release.apk
+            adb shell dumpsys package com.nekos.android | grep -q "versionCode=5"
+            adb shell dumpsys package com.nekos.android | grep -q "versionName=1.0.0"
+            echo "Installed package versionCode=5 and versionName=1.0.0."
+            adb shell monkey -p com.nekos.android 1
+            sleep 10
+            adb shell pidof com.nekos.android
+
+            ! adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION" || { echo "NekOS Release APK crashed on Android API 26."; exit 1; }
+            echo "No AndroidRuntime fatal exception detected."
+            echo "R8 Release APK launch and v0.7.1 in-place upgrade passed on Android API 26."
 
       - name: Upload signed APK test artifact
         if: github.event_name == 'workflow_dispatch'
