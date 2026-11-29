@@ -97,7 +97,7 @@ One repair at a time: inspect current source -> make the smallest targeted chang
 - Changes are isolated in draft PR #116: https://github.com/MazBayID/NekOS/pull/116.
 - Latest branch head `d466e44464622892055fd97f9bab4dee90e53d82` passed CI run #1409: build, unit tests, lint, and emulator UI tests all succeeded.
 - Release APK size is unchanged from baseline: 6,048,822 bytes.
-- PR #116 remains open and draft; no changes were merged into `main`.
+- At the time this snapshot was written, PR #116 was still open and draft; it was merged later as recorded in the reconciliation section below.
 
 ### Audit limitation
 This is a source, automated-test, emulator, and build-artifact audit. No physical Android device or Android Studio memory profiler is attached to this session, so peak PSS/RSS, frame timing, cold-start duration, and real-device low-memory behavior have not been measured. No runtime memory/CPU improvement is claimed without those measurements.
