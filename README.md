@@ -18,21 +18,21 @@ The goal is simple: **make your apps comfortable to find, organize, and open.**
 
 ## Screenshots
 
-The following screenshots show the NekOS 0.7.1 interface.
+The following screenshots show the NekOS 1.0.0 interface.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/v0.7.1/user_screenshot/V0.7.1/ss_01.png" alt="NekOS 0.7.1 Home" width="32%">
-  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/v0.7.1/user_screenshot/V0.7.1/ss_01a.png" alt="NekOS 0.7.1 Home detail" width="32%">
-  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/v0.7.1/user_screenshot/V0.7.1/ss_01b.png" alt="NekOS 0.7.1 Home detail" width="32%">
+  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss1.webp" alt="NekOS 1.0.0 Home screen with visible Tags" width="32%">
+  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss2.webp" alt="NekOS 1.0.0 Home screen with hidden Tags" width="32%">
+  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss3.webp" alt="NekOS 1.0.0 Home screen with hidden Tags and alternate app icon colors" width="32%">
 </p>
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/v0.7.1/user_screenshot/V0.7.1/ss_02.png" alt="NekOS 0.7.1 App Drawer" width="32%">
-  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/v0.7.1/user_screenshot/V0.7.1/ss_03.png" alt="NekOS 0.7.1 Tags" width="32%">
-  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/v0.7.1/user_screenshot/V0.7.1/ss_04.png" alt="NekOS 0.7.1 Tag management" width="32%">
+  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss4.webp" alt="NekOS 1.0.0 App Drawer" width="32%">
+  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss5.webp" alt="NekOS 1.0.0 Launcher Theme settings" width="32%">
+  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss6.webp" alt="NekOS 1.0.0 Launcher Theme settings, second screen" width="32%">
 </p>
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/v0.7.1/user_screenshot/V0.7.1/ss_05.png" alt="NekOS 0.7.1 Settings" width="32%">
-  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/v0.7.1/user_screenshot/V0.7.1/ss_06.png" alt="NekOS 0.7.1 Settings detail" width="32%">
+  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss7.webp" alt="NekOS 1.0.0 Launcher settings" width="32%">
+  <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss8.webp" alt="NekOS 1.0.0 Tag manager" width="32%">
 </p>
 ## Features
 
@@ -73,12 +73,12 @@ NekOS is not intended to become a feature-heavy launcher. It deliberately avoids
 
 ## Project status
 
-- **Version:** 0.7.1
+- **Version:** 1.0.0
 - **Application ID:** `com.nekos.android`
 - **Platform:** Android 8.0 (API 26) and newer
 - **Target SDK:** 35
 - **Status:** in active development; not yet a stable production release
-- **Latest release notes:** [NekOS 0.7.1](docs/releases/v0.7.1.md)
+- **Latest release notes:** [NekOS 1.0.0](docs/releases/v1.0.0.md)
 
 The feature list describes what is implemented in the source on `main`; it does not mean every interaction has been verified on every Android device. Physical-device checks and stability improvements remain part of development.
 
@@ -91,7 +91,7 @@ The feature list describes what is implemented in the source on `main`; it does 
 3. Allow Gradle sync to finish.
 4. Run the `app` configuration on an Android device or emulator.
 
-The project uses Kotlin, Jetpack Compose, Android Gradle Plugin, and Java 17. This repository does not currently include a Gradle Wrapper.
+The project uses Kotlin, Jetpack Compose, Android Gradle Plugin 8.7.3, Gradle 8.9 in CI, and Java 17. This repository does not currently include a Gradle Wrapper; use a compatible local Gradle installation or Android Studio's configured Gradle distribution. A wrapper is not by itself a prerequisite for an F-Droid build.
 
 ### Termux
 
@@ -113,7 +113,7 @@ Adjust the path only if AAPT2 is installed elsewhere. See [Building NekOS](docs/
 - `user_screenshot/` — screenshots used in this README.
 - `docs/FEATURE_INVENTORY.md` — implementation status and known gaps.
 - `docs/PRODUCT_DIRECTION.md` — product goals and intentionally excluded features.
-- `docs/BUILDING.md` — build environment notes.
+- `docs/BUILDING.md` — build environment notes.\n- `docs/F-DROID_SUBMISSION.md` — F-Droid readiness and submission checklist.
 - `THIRD_PARTY_NOTICES.md` — third-party software attributions and license details.
 
 ## License
