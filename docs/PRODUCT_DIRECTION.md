@@ -21,7 +21,7 @@ This document is the product intent. For what is actually implemented, see `FEAT
 | Part | Role |
 |---|---|
 | **Home Screen** | Central access point with a Favorite Grid and a Tag Rail on the right. |
-| **App Drawer** | Panel rising from the bottom, about 60% of the screen, with app search. |
+| **App Drawer** | Panel rising from the bottom, about 75% of the available screen height, with app search. |
 | **Tag System** | Groups apps with tags that can be created, renamed, reordered, and deleted. |
 | **Settings** | Appearance, wallpaper, gesture hint, version, and app information. |
 
