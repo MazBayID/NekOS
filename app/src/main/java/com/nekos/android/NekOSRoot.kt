@@ -332,9 +332,6 @@ internal fun NekOSRoot(
         return
     }
 
-    val iconBitmapCache = remember(context.applicationContext) {
-        AppIconBitmapCache(context.applicationContext)
-    }
     val interactionController = remember { LauncherInteractionController() }
     var favoriteDrag by remember { mutableStateOf<LauncherDragSession?>(null) }
     val favoriteSlotBounds = remember { mutableStateMapOf<Int, Rect>() }
@@ -363,6 +360,14 @@ internal fun NekOSRoot(
             normalizeLauncherUiColor(
                 preferences.getLong("launcher_ui_color", DEFAULT_LAUNCHER_UI_COLOR)
             )
+        )
+    }
+
+    // Seed the icon cache from persisted Shared UI Color before any icon loads.
+    val iconBitmapCache = remember(context.applicationContext, launcherUiColorArgb) {
+        AppIconBitmapCache(
+            context.applicationContext,
+            initialTintColorArgb = launcherUiColorArgb
         )
     }
     var backgroundPreset by remember {
