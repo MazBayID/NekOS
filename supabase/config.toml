@@ -1,0 +1,7 @@
+project_id = "nekos"
+
+[functions.skin-store]
+verify_jwt = false
+
+[functions.skin-manager]
+verify_jwt = false
