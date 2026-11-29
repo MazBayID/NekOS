@@ -20,7 +20,8 @@ create table private.skin_orders (
   skin_id uuid not null,
   amount numeric not null,
   currency text not null,
-  status text not null
+  status text not null,
+  paid_at timestamptz
 );
 create table private.skin_payments (
   id uuid primary key,
