@@ -53,7 +53,9 @@ jobs:
         run: gradle assembleRelease testDebugUnitTest lintDebug -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/35.0.0/aapt2" --stacktrace
 
   release:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    # Run the signed release verification for trusted same-repository PRs too.
+    # Fork PRs remain untrusted and never receive signing secrets.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     name: Build, sign, and verify APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -74,8 +76,10 @@ jobs:
           VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)"
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
             EXPECTED_TAG="$GITHUB_REF_NAME"
-          else
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             EXPECTED_TAG="${{ inputs.release_tag }}"
+          else
+            EXPECTED_TAG="v1.0.0"
           fi
           if [[ -z "$VERSION_NAME" || "v${VERSION_NAME}" != "$EXPECTED_TAG" ]]; then
             echo "Requested tag $EXPECTED_TAG does not match app version ${VERSION_NAME:-<missing>}."
@@ -196,7 +200,9 @@ jobs:
 
             adb install -r "$RELEASE_APK"
             INSTALLED_PACKAGE="$(adb shell dumpsys package "$PACKAGE")"
-            echo "$INSTALLED_PACKAGE" | grep -E "versionCode=5|versionName=1.0.0"
+            echo "$INSTALLED_PACKAGE" | grep -q "versionCode=5"
+            echo "$INSTALLED_PACKAGE" | grep -q "versionName=1.0.0"
+            echo "Installed package versionCode=5 and versionName=1.0.0."
             adb logcat -c
             adb shell monkey -p "$PACKAGE" 1
             sleep 10
