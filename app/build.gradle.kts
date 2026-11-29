@@ -57,6 +57,9 @@ android {
     buildTypes {
         create("benchmark") {
             initWith(getByName("release"))
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
