@@ -358,9 +358,6 @@ internal fun NekOSRoot(
             )
         )
     }
-    SideEffect {
-        iconBitmapCache.setIconTintColor(launcherUiColorArgb)
-    }
     var backgroundPreset by remember {
         mutableStateOf(
             normalizeNekOSBackgroundPreset(preferences.getString("background_preset", "warm"))
@@ -1133,8 +1130,12 @@ internal fun NekOSRoot(
                     preferences.edit().putString("launcher_theme", launcherThemeKey).apply()
                 },
                 onLauncherUiColorChange = { color ->
-                    launcherUiColorArgb = normalizeLauncherUiColor(color)
-                    preferences.edit().putLong("launcher_ui_color", launcherUiColorArgb).apply()
+                    val normalizedColor = normalizeLauncherUiColor(color)
+                    // Refresh NekOS's icon bitmaps immediately; Compose items observe
+                    // the cache generation and reload without restarting the launcher.
+                    iconBitmapCache.setIconTintColor(normalizedColor)
+                    launcherUiColorArgb = normalizedColor
+                    preferences.edit().putLong("launcher_ui_color", normalizedColor).apply()
                 },
                 hasWallpaper = wallpaperPath != null,
                 selectedBuiltInWallpaper = if (wallpaperPath == null && builtInWallpaperKey != "none") builtInWallpaperKey else null,
