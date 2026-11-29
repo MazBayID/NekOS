@@ -79,9 +79,17 @@ internal fun rememberDialogMotifBrush(): Brush? {
     val tilePx = with(LocalDensity.current) { 320.dp.roundToPx().coerceAtLeast(64) }
     val resolver = remember(context) { SkinAssetResolver(context) }
     val skinGeneration = SkinRuntimeState.generation
-    var brush by remember(resolver, tilePx, skinGeneration) { mutableStateOf<Brush?>(null) }
+    val memoryGeneration = LauncherArtworkMemoryState.generation
+    val memoryEnabled = LauncherArtworkMemoryState.isEnabled
+    var brush by remember(resolver, tilePx, skinGeneration, memoryGeneration) {
+        mutableStateOf<Brush?>(null)
+    }
 
-    LaunchedEffect(resolver, tilePx, skinGeneration) {
+    LaunchedEffect(resolver, tilePx, skinGeneration, memoryGeneration, memoryEnabled) {
+        if (!memoryEnabled) {
+            brush = null
+            return@LaunchedEffect
+        }
         brush = withContext(Dispatchers.IO) {
             runCatching {
                 val skinDirectory = SkinRepository.activeSkinDirectory(context)

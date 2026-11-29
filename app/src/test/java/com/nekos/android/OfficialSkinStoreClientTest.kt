@@ -81,6 +81,44 @@ class OfficialSkinStoreClientTest {
     }
 
     @Test
+    fun acceptsOnlyHttpsPublicSkinPreviewBucketUrls() {
+        assertTrue(
+            isTrustedSkinPreviewUrl(
+                "https://vizmufbfaghqucsoukne.supabase.co/storage/v1/object/public/skin-previews/preview.webp"
+            )
+        )
+        assertFalse(
+            isTrustedSkinPreviewUrl(
+                "http://vizmufbfaghqucsoukne.supabase.co/storage/v1/object/public/skin-previews/preview.webp"
+            )
+        )
+        assertFalse(
+            isTrustedSkinPreviewUrl(
+                "https://evil.example/storage/v1/object/public/skin-previews/preview.webp"
+            )
+        )
+        assertFalse(
+            isTrustedSkinPreviewUrl(
+                "https://vizmufbfaghqucsoukne.supabase.co/storage/v1/object/public/other-bucket/preview.webp"
+            )
+        )
+        assertFalse(
+            isTrustedSkinPreviewUrl(
+                "https://user@vizmufbfaghqucsoukne.supabase.co/storage/v1/object/public/skin-previews/preview.webp"
+            )
+        )
+    }
+
+    @Test
+    fun previewDimensionsAndSamplingAreBounded() {
+        assertTrue(isValidOfficialSkinPreviewDimensions(4096, 4096))
+        assertFalse(isValidOfficialSkinPreviewDimensions(8192, 8192))
+        assertFalse(isValidOfficialSkinPreviewDimensions(0, 90))
+        assertEquals(8, officialSkinPreviewSampleSize(2048, 1024))
+        assertEquals(1, officialSkinPreviewSampleSize(200, 180))
+    }
+
+    @Test
     fun acceptsOnlyHttpsSupabaseSignedStorageUrls() {
         assertTrue(
             isTrustedSkinDownloadUrl(

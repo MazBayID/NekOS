@@ -44,8 +44,13 @@ fun TagManagementDialog(
     onDismiss: () -> Unit
 ) {
     val activeSkinGeneration = SkinRuntimeState.generation
-    val catalog = remember(iconCatalogRepository, activeSkinGeneration) {
-        runCatching { iconCatalogRepository.loadCatalog() }.getOrDefault(emptyList())
+    var catalog by remember(iconCatalogRepository, activeSkinGeneration) {
+        mutableStateOf(emptyList<CatalogIcon>())
+    }
+    LaunchedEffect(iconCatalogRepository, activeSkinGeneration) {
+        catalog = withContext(Dispatchers.IO) {
+            runCatching { iconCatalogRepository.loadCatalog() }.getOrDefault(emptyList())
+        }
     }
     var name by remember(tag?.id) { mutableStateOf(tag?.name.orEmpty()) }
     var selectedIcon by remember(tag?.id) { mutableStateOf(tag?.iconId) }

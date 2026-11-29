@@ -39,9 +39,17 @@ internal fun TopFrame(
     val context = LocalContext.current
     val resolver = remember(context) { SkinAssetResolver(context) }
     val skinGeneration = SkinRuntimeState.generation
-    var images by remember(resolver, skinGeneration) { mutableStateOf<TopFrameImages?>(null) }
+    val memoryGeneration = LauncherArtworkMemoryState.generation
+    val memoryEnabled = LauncherArtworkMemoryState.isEnabled
+    var images by remember(resolver, skinGeneration, memoryGeneration) {
+        mutableStateOf<TopFrameImages?>(null)
+    }
 
-    LaunchedEffect(resolver, skinGeneration) {
+    LaunchedEffect(resolver, skinGeneration, memoryGeneration, memoryEnabled) {
+        if (!memoryEnabled) {
+            images = null
+            return@LaunchedEffect
+        }
         val loadedImages = withContext(Dispatchers.IO) {
             runCatching {
                 val sheet = resolver.loadBitmap(

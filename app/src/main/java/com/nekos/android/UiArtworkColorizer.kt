@@ -173,11 +173,17 @@ internal fun rememberThemedUiArtwork(
 ): ImageBitmap? {
     val context = LocalContext.current
     val skinGeneration = SkinRuntimeState.generation
-    var bitmap by remember(resourceId, colorArgb, maxDimensionPx, skinGeneration) {
+    val memoryGeneration = LauncherArtworkMemoryState.generation
+    val memoryEnabled = LauncherArtworkMemoryState.isEnabled
+    var bitmap by remember(resourceId, colorArgb, maxDimensionPx, skinGeneration, memoryGeneration) {
         mutableStateOf<ImageBitmap?>(null)
     }
 
-    LaunchedEffect(resourceId, colorArgb, maxDimensionPx, skinGeneration) {
+    LaunchedEffect(resourceId, colorArgb, maxDimensionPx, skinGeneration, memoryGeneration, memoryEnabled) {
+        if (!memoryEnabled) {
+            bitmap = null
+            return@LaunchedEffect
+        }
         val loadedBitmap = withContext(Dispatchers.IO) {
             runCatching {
                 UiArtworkColorizer.load(context, resourceId, colorArgb, maxDimensionPx)?.asImageBitmap()
@@ -224,11 +230,17 @@ internal fun SkinUiIcon(
     val context = LocalContext.current
     val resolver = remember(context) { SkinAssetResolver(context) }
     val skinGeneration = SkinRuntimeState.generation
-    var bitmap by remember(fileName, skinGeneration) {
+    val memoryGeneration = LauncherArtworkMemoryState.generation
+    val memoryEnabled = LauncherArtworkMemoryState.isEnabled
+    var bitmap by remember(fileName, skinGeneration, memoryGeneration) {
         mutableStateOf<ImageBitmap?>(null)
     }
 
-    LaunchedEffect(fileName, skinGeneration) {
+    LaunchedEffect(fileName, skinGeneration, memoryGeneration, memoryEnabled) {
+        if (!memoryEnabled) {
+            bitmap = null
+            return@LaunchedEffect
+        }
         val loadedBitmap = withContext(Dispatchers.IO) {
             runCatching {
                 resolver.loadBitmap("icons/ui/$fileName", 96, 96)?.asImageBitmap()
