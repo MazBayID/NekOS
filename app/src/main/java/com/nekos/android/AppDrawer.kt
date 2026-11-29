@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -81,10 +84,14 @@ internal fun AppDrawer(
     // during the same drag must not turn that drag into a drawer-close gesture.
     val drawerGestureStartedAtTop = remember { booleanArrayOf(false) }
     val pendingDrawerCloseDrag = remember { floatArrayOf(0f) }
+    val focusClearedForCurrentGesture = remember { booleanArrayOf(false) }
     val drawerScrollConnection = remember(focusManager, gridState) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y != 0f) focusManager.clearFocus()
+                if (available.y != 0f && !focusClearedForCurrentGesture[0]) {
+                    focusManager.clearFocus()
+                    focusClearedForCurrentGesture[0] = true
+                }
                 if (available.y < 0f) {
                     pendingDrawerCloseDrag[0] = 0f
                     if (shouldInvalidateDrawerCloseGesture(
@@ -236,12 +243,15 @@ internal fun AppDrawer(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .semantics { testTagsAsResourceId = true }
+                    .testTag("app_drawer_grid")
                     .pointerInput(gridState) {
                         awaitEachGesture {
                             awaitFirstDown(
                                 requireUnconsumed = false,
                                 pass = PointerEventPass.Initial
                             )
+                            focusClearedForCurrentGesture[0] = false
                             drawerGestureStartedAtTop[0] = !gridState.canScrollBackward
                         }
                     }
@@ -300,8 +310,7 @@ private fun AppGridItem(
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit
 ) {
-    var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val currentItemCoordinates by rememberUpdatedState(itemCoordinates)
+    val itemCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentOnLongPressEnd by rememberUpdatedState(onLongPressEnd)
@@ -315,11 +324,11 @@ private fun AppGridItem(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .padding(vertical = 7.dp)
-            .onGloballyPositioned { itemCoordinates = it }
+            .onGloballyPositioned { itemCoordinates[0] = it }
             .pointerInput(app.id) {
                 detectLauncherItemGesture(
-                    toRootPosition = { local -> currentItemCoordinates?.localToRoot(local) ?: local },
-                    onTap = { currentOnClick(currentItemCoordinates?.boundsInRoot() ?: Rect.Zero) },
+                    toRootPosition = { local -> itemCoordinates[0]?.localToRoot(local) ?: local },
+                    onTap = { currentOnClick(itemCoordinates[0]?.boundsInRoot() ?: Rect.Zero) },
                     onLongPress = currentOnLongPress,
                     onLongPressEnd = currentOnLongPressEnd,
                     onLongPressCancel = currentOnLongPressCancel,
