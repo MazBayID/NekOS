@@ -8,7 +8,7 @@ Semua gambar adalah **mask putih + alpha**; warna diberikan launcher saat runtim
 
 | Peranmu | Baca |
 |---|---|
-| Pengembang NekOS (merombak launcher) | `docs/01_PANDUAN_IMPLEMENTASI_LAUNCHER.md` — mulai Fase 0–1 |
+| Pengembang NekOS (merombak launcher) | `docs/01_PANDUAN_IMPLEMENTASI_LAUNCHER.md` — lihat batas implementasi saat ini di `docs/01_PANDUAN_IMPLEMENTASI_LAUNCHER.md` |
 | Pembuat skin | `docs/02_PANDUAN_MEMBUAT_SKIN.md` |
 | Siapa pun yang butuh angka/kontrak | `docs/03_REFERENSI_ASET.md` |
 | Menyambungkan data/kode lama ke aset baru | `docs/04_MIGRASI_ASET_LAMA.md` + `migration/legacy_icon_map.json` |
@@ -29,7 +29,7 @@ nekos_skin_kit/
 │   ├── icons/tag/   36 glyph (96×96) + index      <- nama = bentuk
 │   ├── icons/ui/    45 glyph (96×96) + index
 │   ├── components/  tag_badge/ top_frame/ tag_frame/
-│   └── motifs/      4 motif seamless 1024 (+@512)
+│   └── motifs/      1 motif bawaan (paw), 1024 (+@512)
 ├── specs/                            skin_manifest.schema.json, contoh manifest, template blueprint/token
 ├── templates/                        kanvas panduan PNG (badge, glyph, TopFrame, TagFrame)
 ├── previews/                         render skin bawaan (tag, UI, frame, motif)
@@ -65,7 +65,7 @@ python3 -I tools/pack_skin.py my_skin --out dist                  # -> dist/my_s
 | Ikon UI | 120 × 512 px berwarna | 45 glyph 96 px |
 | Penamaan | `icon_001` | `icon_brain`, `icon_terminal`, … |
 | Warna | teal/krem dipanggang | mask putih, tint runtime |
-| Ukuran aset ikon + komponen | ±25 MB | ±0,15 MB (+ ±2,9 MB bila memakai 4 motif) |
+| Ukuran aset ikon + komponen | ±25 MB | ±0,15 MB (+ ±0,44 MB untuk motif paw bawaan (kedua ukuran)) |
 | Format skin | — | `.zip` dengan `skin.json` di root |
 
 ## Aturan
