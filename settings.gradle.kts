@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "NekOS"
-include(":app")
+include(":app", ":macrobenchmark")
