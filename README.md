@@ -113,7 +113,8 @@ Adjust the path only if AAPT2 is installed elsewhere. See [Building NekOS](docs/
 - `user_screenshot/` — screenshots used in this README.
 - `docs/FEATURE_INVENTORY.md` — implementation status and known gaps.
 - `docs/PRODUCT_DIRECTION.md` — product goals and intentionally excluded features.
-- `docs/BUILDING.md` — build environment notes.\n- `docs/F-DROID_SUBMISSION.md` — F-Droid readiness and submission checklist.
+- `docs/BUILDING.md` — build environment notes.
+- `docs/F-DROID_SUBMISSION.md` — F-Droid readiness and submission checklist.
 - `THIRD_PARTY_NOTICES.md` — third-party software attributions and license details.
 
 ## License
