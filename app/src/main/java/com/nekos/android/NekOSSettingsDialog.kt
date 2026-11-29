@@ -7,7 +7,6 @@ import android.graphics.BitmapFactory
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.net.URL
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -159,11 +158,7 @@ private fun OfficialStorePreview(url: String) {
             imageState.value = null
             return@LaunchedEffect
         }
-        imageState.value = withContext(Dispatchers.IO) {
-            runCatching {
-                URL(url).openStream().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
-            }.getOrNull()
-        }
+        imageState.value = loadOfficialSkinPreview(url)
     }
     val image = imageState.value
     if (image != null) {
