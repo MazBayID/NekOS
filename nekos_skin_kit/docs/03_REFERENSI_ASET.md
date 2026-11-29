@@ -160,18 +160,17 @@ Tile seamless untuk latar dialog. Ditumpuk: warna latar → **motif (tint + opac
 | Nama | `^motif_[a-z0-9]+(_[a-z0-9]+)*(@512)?\.png$` |
 | Format | PNG RGBA, **RGB = 255 di semua piksel berisi**, bentuk di alpha |
 | Seamless | harus bisa diulang kiri/kanan/atas/bawah tanpa sambungan (uji tile 2×2) |
-| Coverage (alpha rata-rata) | motif solid 15–30 %, motif garis 5–15 % (flame bawaan 23,8 %: garis tebal) |
+| Coverage (alpha rata-rata) | motif solid umumnya 15–30 %, motif garis 5–15 %; nilai motif paw bawaan tercatat di tabel berikut |
 | Garis | ≥ 3 px pada kanvas 1024; detail < 2 px hilang saat diperkecil |
 | Warna akhir | `tint.rgb`, alpha = `motif.a × opacity` (opacity umumnya 0,15–0,45) |
 
 Motif **tidak** mengubah perilaku dialog; wajib di-clip mengikuti bentuk dialog. Terdaftar di `skin.json` → `motifs[]`:
 
-| Motif bawaan | type | coverage | tile tampil (dp, usulan) | opacity |
+| Motif bawaan yang saat ini tersedia | type | coverage | tile tampil (dp, usulan) | opacity |
 |---|---|---|---|---|
 | paw | solid | 0,226 | 320 | 0,18 |
-| sakura | line | 0,071 | 640 | 0,35 |
-| butterfly | line | 0,137 | 640 | 0,30 |
-| flame | line | 0,238 | 512 | 0,25 |
+
+Kit saat ini hanya membundel motif `paw` dalam dua ukuran. Nama dan metadata motif lain di contoh paket bukan bagian dari inventaris bawaan.
 
 > **Asumsi satuan:** paket lama menulis `suggested_display_px` dan contoh Kotlin-nya mengalikan dengan density, jadi diperlakukan sebagai **dp** dan kuncinya diganti `suggested_display_dp`. Bila yang dimaksud ternyata px fisik, ubah angkanya. Verifikasi di perangkat (§12).
 
