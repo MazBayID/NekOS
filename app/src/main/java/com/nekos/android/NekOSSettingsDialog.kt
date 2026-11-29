@@ -5,6 +5,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.asImageBitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
@@ -148,34 +151,55 @@ private fun OfficialStoreActionButton(
 @Composable
 private fun OfficialStorePreview(url: String) {
     val ocean = Color(0xFF114B56)
+    val view = LocalView.current
+    var isVisible by remember(url) { mutableStateOf(false) }
     val memoryGeneration = LauncherArtworkMemoryState.generation
     val memoryEnabled = LauncherArtworkMemoryState.isEnabled
     val imageState = remember(url, memoryGeneration) {
         mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
     }
-    LaunchedEffect(url, memoryGeneration, memoryEnabled) {
-        if (!memoryEnabled) {
+    LaunchedEffect(url, isVisible, memoryGeneration, memoryEnabled) {
+        if (!memoryEnabled || !isVisible) {
             imageState.value = null
             return@LaunchedEffect
         }
         imageState.value = loadOfficialSkinPreview(url)
     }
-    val image = imageState.value
-    if (image != null) {
-        Image(
-            bitmap = image!!,
-            contentDescription = "Skin preview",
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier.size(width = 68.dp, height = 90.dp).clip(RoundedCornerShape(9.dp))
-        )
-    } else {
-        Box(
-            modifier = Modifier.size(width = 68.dp, height = 90.dp)
-                .clip(RoundedCornerShape(9.dp)).background(ocean),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("NEKOS", color = Color.White.copy(alpha = 0.78f),
-                fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+
+    Box(
+        modifier = Modifier
+            .size(width = 68.dp, height = 90.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .onGloballyPositioned { coordinates ->
+                val bounds = coordinates.boundsInWindow()
+                val root = view.rootView
+                val visible = root.width > 0 && root.height > 0 &&
+                    bounds.bottom > 0f && bounds.top < root.height.toFloat() &&
+                    bounds.right > 0f && bounds.left < root.width.toFloat()
+                if (visible != isVisible) isVisible = visible
+            }
+    ) {
+        val image = imageState.value
+        if (image != null) {
+            Image(
+                bitmap = image,
+                contentDescription = "Skin preview",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Box(
+                modifier = Modifier.fillMaxSize().background(ocean),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "NEKOS",
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp
+                )
+            }
         }
     }
 }
