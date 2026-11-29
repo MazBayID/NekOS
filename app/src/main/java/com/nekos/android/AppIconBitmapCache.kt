@@ -79,14 +79,14 @@ class AppIconBitmapCache(
 
     /** Adapt persisted legacy favorite keys to the current pack and theme namespace. */
     fun cacheKey(iconCacheKey: String): String =
-        "${iconCacheKey}::nekos-icon-pack-v2-shared-ui-tint::${Integer.toHexString(iconBadgeColorArgb)}"
+        "${iconCacheKey}::nekos-icon-pack-v2-shared-ui-tint::${Integer.toHexString(iconTintColorArgb)}"
 
     /** Update the shared app-icon tint color without allowing old-color bitmaps to reappear. */
     @Synchronized
     fun setIconTintColor(colorArgb: Long) {
         val nextColor = normalizeLauncherUiColor(colorArgb).toInt()
-        if (nextColor == iconBadgeColorArgb) return
-        iconBadgeColorArgb = nextColor
+        if (nextColor == iconTintColorArgb) return
+        iconTintColorArgb = nextColor
         memoryCache.evictAll()
         generation++
     }
