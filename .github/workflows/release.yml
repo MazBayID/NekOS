@@ -13,7 +13,7 @@ on:
         description: "Version tag to validate (must match app/build.gradle.kts versionName)"
         required: true
         type: string
-        default: "v1.0.0"
+        default: "v1.0.1"
 
 permissions:
   contents: write
@@ -79,7 +79,7 @@ jobs:
           elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             EXPECTED_TAG="${{ inputs.release_tag }}"
           else
-            EXPECTED_TAG="v1.0.0"
+            EXPECTED_TAG="v${VERSION_NAME}"
           fi
           if [[ -z "$VERSION_NAME" || "v${VERSION_NAME}" != "$EXPECTED_TAG" ]]; then
             echo "Requested tag $EXPECTED_TAG does not match app version ${VERSION_NAME:-<missing>}."
@@ -195,9 +195,9 @@ jobs:
             ! adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION" || { echo "NekOS v0.7.1 crashed on Android API 26."; exit 1; }
 
             adb install -r app/build/outputs/apk/release/app-release.apk
-            adb shell dumpsys package com.nekos.android | grep -q "versionCode=5"
-            adb shell dumpsys package com.nekos.android | grep -q "versionName=1.0.0"
-            echo "Installed package versionCode=5 and versionName=1.0.0."
+            adb shell dumpsys package com.nekos.android | grep -q "versionCode=6"
+            adb shell dumpsys package com.nekos.android | grep -q "versionName=1.0.1"
+            echo "Installed package versionCode=6 and versionName=1.0.1."
             adb shell monkey -p com.nekos.android 1
             sleep 10
             adb shell pidof com.nekos.android
