@@ -57,7 +57,7 @@ For implementation-level details and current limitations, see the [Feature Inven
 | Search apps | Type in the App Drawer search field |
 | Open a Tag | Tap the Tag |
 | Manage a Tag | Use its handle to open Tag actions |
-| Return to Home | Close the drawer or press the Android Home button |
+| Return to Home | Press the Android Home button; Back closes the current layer and stays on Home when already at the root |
 
 ## Design philosophy
 
