@@ -10,7 +10,6 @@
     </queries>
 
     <application
-        <profileable android:shell="true" />
         android:icon="@drawable/app_logo"
         android:roundIcon="@drawable/app_logo"
         android:label="NekOS"
@@ -19,6 +18,7 @@
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true">
+        <profileable android:shell="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
