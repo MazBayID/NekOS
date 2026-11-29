@@ -31,7 +31,8 @@ Both flavors are intended to retain the application ID `com.nekos.android`. The 
 - Android Gradle Plugin: 8.7.3; Kotlin: 2.0.21; Java: 17; CI uses Gradle 8.9.
 - The app module currently has no product flavors. The build configuration must be extended before a flavor-specific F-Droid build can be declared.
 - The repository does not include a Gradle Wrapper. This is not automatically a blocker; the F-Droid build metadata must declare and validate a compatible build toolchain.
-- The existing release workflow builds and signs the regular release APK. It does not yet build or test an F-Droid flavor.
+- The existing release workflow builds and signs the current single release variant. It does not yet build or test an F-Droid flavor. After flavors are introduced, release tasks and APK paths must explicitly target `regularRelease` so the published APK keeps its current Store behavior.
+- The `:macrobenchmark` test module targets `:app` and currently has no product flavors. Android's macrobenchmark guidance requires matching flavor dimensions when the target app has product flavors, so this module and the `:macrobenchmark:assembleBenchmark` CI task must be adjusted deliberately rather than assumed to keep working.
 
 ### Store and network boundary
 
@@ -70,7 +71,7 @@ The app source is already at 1.0.1 / version code 6, but the README still says t
 | --- | --- | --- |
 | Public source and app identity | Present | Preserve the existing application ID and release history |
 | Regular APK behavior | Existing release | Keep its Store and signing path unchanged |
-| F-Droid flavor | Not implemented | Add and isolate the flavor |
+| F-Droid flavor | Not implemented | Add and isolate the flavor; update CI and macrobenchmark variant matching |
 | Store/network exclusion | Not complete | Remove Store code paths from F-Droid, including resume reconciliation and checkout |
 | Local skin import | Existing implementation | Verify it still works in the F-Droid build |
 | Manifest permissions | INTERNET is in main manifest | Verify flavor-specific merged manifest |
