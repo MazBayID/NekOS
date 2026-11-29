@@ -44,6 +44,36 @@ function validOrigin(req:Request) {
   return !origin || origin===ORIGIN;
 }
 function hex(bytes:Uint8Array) { return [...bytes].map(v=>v.toString(16).padStart(2,"0")).join(""); }
+async function rateLimitHash(namespace:string,value:string) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(namespace+":"+value))));
+}
+function requestIp(req:Request) {
+  return req.headers.get("cf-connecting-ip")?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+}
+async function rateLimit(req:Request,route:string,identityKind:string,identityValue:string,windowSeconds:number,maxRequests:number,origin:string) {
+  const keyHash=await rateLimitHash(identityKind,identityValue);
+  let allowed:boolean;
+  try {
+    allowed=await rpc("skin_store_rate_limit",{
+      p_route:route,p_key_hash:keyHash,p_window_seconds:windowSeconds,p_max_requests:maxRequests
+    });
+  } catch {
+    throw new Error("rate_limit_unavailable");
+  }
+  if(allowed===true)return null;
+  if(allowed!==false)throw new Error("rate_limit_unavailable");
+  return new Response(JSON.stringify({error:"rate_limit_exceeded",retry_after_seconds:windowSeconds}),{
+    status:429,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",
+      "Retry-After":String(windowSeconds),...(origin===ORIGIN?{"Access-Control-Allow-Origin":ORIGIN,"Vary":"Origin"}:{})}
+  });
+}
+const DEVICE_RATE_LIMITS:Record<string,[number,number]> = {
+  catalog:[60,60],purchase:[5,600],cancel:[10,60],switch:[5,600],capture:[10,60],
+  status:[30,60],download:[10,60]
+};
 async function hmacDevice(androidId:string) {
   if (!DEVICE_SECRET || DEVICE_SECRET.length < 32) throw new Error("device_identity_not_configured");
   if (!/^[0-9a-fA-F]{16}$/.test(androidId)) throw new Error("invalid_android_id");
@@ -842,11 +872,20 @@ Deno.serve(async(req:Request)=>{
   try {
     if(path==="webhook"&&req.method==="POST")return await handleWebhook(req);
     if(path==="paypal-webhook"&&req.method==="POST")return await handlePayPalWebhook(req);
-    if(req.method==="GET")return json({skins:await catalog(origin)},200,origin);
+    if(req.method==="GET") {
+      const limited=await rateLimit(req,"public_catalog","ip",requestIp(req),60,30,origin);
+      if(limited)return limited;
+      return json({skins:await catalog(origin)},200,origin);
+    }
     if(req.method!=="POST")return fail("method_not_allowed",405,origin);
     const body=await req.json();
     const deviceHash=await hmacDevice(String(body.android_id??""));
     const appVersion=String(body.app_version??"").slice(0,32)||null;
+    const ipLimited=await rateLimit(req,"ip_global","ip",requestIp(req),60,120,origin);
+    if(ipLimited)return ipLimited;
+    const policy=DEVICE_RATE_LIMITS[path]??[60,60];
+    const deviceLimited=await rateLimit(req,path in DEVICE_RATE_LIMITS?path:"catalog","device",deviceHash,policy[0],policy[1],origin);
+    if(deviceLimited)return deviceLimited;
     if(path==="catalog")return json({skins:await catalog(origin,deviceHash,appVersion)},200,origin);
     if(path==="cancel")return await handleCancel(body,deviceHash,origin);
     if(path==="switch")return await handlePaymentSwitch(body,deviceHash,origin);
@@ -1065,7 +1104,7 @@ Deno.serve(async(req:Request)=>{
       message,
       stack: error instanceof Error ? error.stack : undefined
     }));
-    const status=["midtrans_not_configured","paypal_not_configured","paypal_webhook_not_configured"].includes(message)?503:
+    const status=["midtrans_not_configured","paypal_not_configured","paypal_webhook_not_configured","rate_limit_unavailable"].includes(message)?503:
       message==="already_owned"?409:
       message==="skin_not_found"?404:400;
     return fail(message,status,origin);
