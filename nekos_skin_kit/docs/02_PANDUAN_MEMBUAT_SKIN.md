@@ -3,7 +3,7 @@
 Untuk desainer/pembuat skin. Hasil akhirnya satu file `.zip` yang bisa diimpor ke NekOS. Kamu tidak perlu menulis kode.
 
 > Kontrak teknis lengkap (ukuran, margin, aturan zip): `03_REFERENSI_ASET.md`. Dokumen ini adalah alur kerjanya.
-> Impor skin `.zip` di launcher baru berfungsi setelah Fase 3 di `01_PANDUAN_IMPLEMENTASI_LAUNCHER.md` selesai. Sebelum itu, validasi dan pratinjau lewat tools di kit tetap bisa dipakai.
+> Impor skin `.zip` sudah didukung oleh launcher NekOS. Paket yang dibuat dengan kit dapat divalidasi di sini, lalu diimpor melalui UI launcher. Dokumen `01_PANDUAN_IMPLEMENTASI_LAUNCHER.md` kini menjadi catatan arsitektur/rencana historis; status aktual selalu mengacu pada kode dan `docs/FEATURE_INVENTORY.md`.
 
 ---
 
