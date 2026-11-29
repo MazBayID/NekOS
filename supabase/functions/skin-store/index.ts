@@ -449,6 +449,46 @@ async function handlePayPalWebhook(req: Request) {
     }
     const verified = await grantPayPalEntitlement(paypalOrderId, localOrderId, Number(amountText));
     if (verified.captureId !== captureId) return fail("paypal_capture_id_mismatch", 400);
+  } else if (eventType === "PAYMENT.CAPTURE.REFUNDED" ||
+             eventType === "PAYMENT.CAPTURE.REVERSED") {
+    const captureId = String(resource.id ?? "");
+    if (!captureId) return fail("invalid_notification", 400);
+    const capture = await paypalRequest(
+      "/v2/payments/captures/" + encodeURIComponent(captureId)
+    );
+    if (String(capture.id ?? "") !== captureId) return fail("paypal_capture_id_mismatch", 400);
+    const eventOrderId = String(resource.supplementary_data?.related_ids?.order_id ?? "");
+    const verifiedOrderId = String(capture.supplementary_data?.related_ids?.order_id ?? "");
+    if (!verifiedOrderId || (eventOrderId && eventOrderId !== verifiedOrderId)) {
+      return fail("paypal_capture_order_mismatch", 400);
+    }
+    const amountText = String(capture.amount?.value ?? "");
+    const currency = String(capture.amount?.currency_code ?? "").toUpperCase();
+    if (currency !== "USD" || !/^\d+(\.\d{1,2})?$/.test(amountText)) {
+      return fail("paypal_capture_amount_invalid", 400);
+    }
+    const captureStatus = String(capture.status ?? "").toUpperCase();
+    const reversalReason = String(capture.status_details?.reason ?? "").toUpperCase();
+    if (eventType === "PAYMENT.CAPTURE.REFUNDED" &&
+        !["REFUNDED", "PARTIALLY_REFUNDED"].includes(captureStatus)) {
+      return fail("paypal_refund_not_confirmed", 503);
+    }
+    if (eventType === "PAYMENT.CAPTURE.REVERSED" &&
+        !(captureStatus === "REVERSED" ||
+          (captureStatus === "PENDING" && reversalReason === "CHARGEBACK") ||
+          ["REFUNDED", "PARTIALLY_REFUNDED"].includes(captureStatus))) {
+      return fail("paypal_reversal_not_confirmed", 503);
+    }
+    const revoked = await rpc("skin_revoke_entitlement", {
+      p_provider: "paypal",
+      p_provider_order_id: verifiedOrderId,
+      p_provider_payment_id: captureId,
+      p_status: eventType === "PAYMENT.CAPTURE.REFUNDED" ? "refund" : "chargeback",
+      p_amount: Number(amountText),
+      p_currency: currency,
+      p_payload: { event, verified_capture: capture, nekos_event_type: eventType }
+    });
+    if (!revoked) return fail("entitlement_revocation_failed", 500);
   } else if (eventType === "PAYMENT.CAPTURE.DENIED") {
     const paypalOrderId = String(resource.supplementary_data?.related_ids?.order_id ?? "");
     if (paypalOrderId) {
@@ -775,6 +815,14 @@ async function handleWebhook(req:Request) {
       p_provider_payment_id:String(verified.transaction_id??""),p_payload:verified
     });
     if(!granted)return fail("entitlement_grant_failed",500);
+  } else if(["refund","partial_refund","chargeback","partial_chargeback"].includes(orderStatus.toLowerCase())) {
+    const providerPaymentId=String(verified.transaction_id??"");
+    const revoked=await rpc("skin_revoke_entitlement",{
+      p_provider:"midtrans",p_provider_order_id:orderId,p_provider_payment_id:providerPaymentId,
+      p_status:orderStatus.toLowerCase(),p_amount:Number(verified.gross_amount),
+      p_currency:"IDR",p_payload:{...verified,nekos_event_type:orderStatus.toLowerCase()}
+    });
+    if(!revoked)return fail("entitlement_revocation_failed",500);
   } else if(["expire","cancel","deny"].includes(orderStatus)) {
     await rpc("skin_update_payment_status",{
       p_provider:"midtrans",p_provider_order_id:orderId,p_status:orderStatus,p_payload:verified
@@ -984,6 +1032,14 @@ Deno.serve(async(req:Request)=>{
               const granted=await rpc("skin_mark_paid",{p_provider:"midtrans",p_provider_order_id:orderId,
                 p_provider_payment_id:String(verified.transaction_id??""),p_payload:verified});
               if(!granted)return fail("entitlement_grant_failed",500,origin);
+            } else if(["refund","partial_refund","chargeback","partial_chargeback"].includes(transactionStatus.toLowerCase())) {
+              const revoked=await rpc("skin_revoke_entitlement",{
+                p_provider:"midtrans",p_provider_order_id:orderId,
+                p_provider_payment_id:String(verified.transaction_id??""),
+                p_status:transactionStatus.toLowerCase(),p_amount:Number(verified.gross_amount),
+                p_currency:"IDR",p_payload:{...verified,nekos_event_type:transactionStatus.toLowerCase()}
+              });
+              if(!revoked)return fail("entitlement_revocation_failed",500,origin);
             } else if(["expire","cancel","deny"].includes(transactionStatus)) {
               await rpc("skin_update_payment_status",{p_provider:"midtrans",p_provider_order_id:orderId,p_status:transactionStatus,p_payload:verified});
             }
