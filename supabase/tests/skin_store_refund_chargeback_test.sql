@@ -35,8 +35,10 @@ create table private.skin_payments (
 create table private.skin_entitlements (
   device_id uuid not null,
   skin_id uuid not null,
-  order_id uuid not null,
-  status text not null
+  order_id uuid not null unique,
+  status text not null,
+  granted_at timestamptz not null default now(),
+  unique(device_id,skin_id)
 );
 
 \ir ../migrations/20261129044100_skin_store_refund_chargeback.sql
@@ -73,8 +75,10 @@ begin
 
   -- A newer purchase of the same skin on the same device must remain active
   -- when an old order receives a delayed duplicate reversal.
-  insert into private.skin_entitlements(device_id,skin_id,order_id,status) values
-  ('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','active');
+  update private.skin_entitlements
+  set order_id='00000000-0000-0000-0000-000000000002',status='active',granted_at=now()
+  where device_id='10000000-0000-0000-0000-000000000001'
+    and skin_id='20000000-0000-0000-0000-000000000001';
 
   if not public.skin_revoke_entitlement(
     'midtrans','MT-ORDER-1','MT-TX-1','refund',100,'IDR','{"late_duplicate":true}'::jsonb
@@ -112,6 +116,12 @@ begin
      or (select status from private.skin_payments where id='30000000-0000-0000-0000-000000000003') <> 'refunded'
      or (select provider_payment_id from private.skin_payments where id='30000000-0000-0000-0000-000000000003') <> 'PP-CAPTURE-3' then
     raise exception 'pending-order reversal did not block later payment fulfillment';
+  end if;
+  if not public.skin_mark_paid(
+    'paypal','PP-ORDER-3','PP-CAPTURE-3','{"gross_amount":"19.99","currency":"USD"}'::jsonb
+  ) then raise exception 'late success notification was not acknowledged idempotently'; end if;
+  if exists(select 1 from private.skin_entitlements where order_id='00000000-0000-0000-0000-000000000003') then
+    raise exception 'late success notification resurrected a refunded entitlement';
   end if;
 
   if has_function_privilege('anon','public.skin_revoke_entitlement(text,text,text,text,numeric,text,jsonb)','EXECUTE')
