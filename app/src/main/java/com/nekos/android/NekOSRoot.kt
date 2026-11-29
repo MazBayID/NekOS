@@ -482,7 +482,7 @@ internal fun NekOSRoot(
             }
             storeBusySkinId = null
             if (result.success && result.installedSkinId != null) {
-                installedSkins = skinRepository.listInstalledSkins()
+                installedSkins = withContext(Dispatchers.IO) { skinRepository.listInstalledSkins() }
                 iconCatalogRepository.invalidateSkinCache()
                 Toast.makeText(context, "Payment confirmed. Skin installed.", Toast.LENGTH_LONG).show()
             } else if (result.paymentFailed) {
@@ -503,7 +503,7 @@ internal fun NekOSRoot(
             }
             storeBusySkinId = null
             if (result.success && result.installedSkinId != null) {
-                installedSkins = skinRepository.listInstalledSkins()
+                installedSkins = withContext(Dispatchers.IO) { skinRepository.listInstalledSkins() }
                 iconCatalogRepository.invalidateSkinCache()
                 Toast.makeText(context, "Payment confirmed. Skin installed.", Toast.LENGTH_LONG).show()
             } else if (result.paymentFailed) {
@@ -523,7 +523,7 @@ internal fun NekOSRoot(
                     SkinInstaller(context).install(uri)
                 }
                 if (result.success) {
-                    installedSkins = skinRepository.listInstalledSkins()
+                    installedSkins = withContext(Dispatchers.IO) { skinRepository.listInstalledSkins() }
                     iconCatalogRepository.invalidateSkinCache()
                     Toast.makeText(context, "Skin imported: ${result.skinId}", Toast.LENGTH_SHORT).show()
                 } else {
@@ -1270,7 +1270,7 @@ internal fun NekOSRoot(
                             storeCheckout = Triple(skin, result.checkoutUrl, result.paymentProvider ?: "midtrans")
                         }
                         if (result.success && result.installedSkinId != null) {
-                            installedSkins = skinRepository.listInstalledSkins()
+                            installedSkins = withContext(Dispatchers.IO) { skinRepository.listInstalledSkins() }
                             iconCatalogRepository.invalidateSkinCache()
                             onInstalled(result.installedSkinId)
                         }
@@ -1492,7 +1492,7 @@ internal fun NekOSRoot(
                             storeCheckout = Triple(skin, result.checkoutUrl, result.paymentProvider ?: "midtrans")
                         }
                         if (result.success && result.installedSkinId != null) {
-                            installedSkins = skinRepository.listInstalledSkins()
+                            installedSkins = withContext(Dispatchers.IO) { skinRepository.listInstalledSkins() }
                             iconCatalogRepository.invalidateSkinCache()
                             installCallback?.invoke(result.installedSkinId)
                         }
