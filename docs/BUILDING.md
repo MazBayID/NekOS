@@ -12,7 +12,7 @@ The current Android app module uses:
 - Android Build Tools: 35.0.0
 - Minimum Android version: 8.0 (API 26)
 
-The repository currently has no Gradle Wrapper. Use a compatible local Gradle 8.9 installation or Android Studio's configured Gradle installation. Do not use the AndroidIDE default Gradle 6.1.1 / Java 8 combination; it is too old for this project.
+The repository currently has no Gradle Wrapper. Use a compatible local Gradle 8.9 installation or Android Studio's configured Gradle installation. Do not use the AndroidIDE default Gradle 6.1.1 / Java 8 combination; it is too old for this project. The absence of a wrapper is not automatically an F-Droid blocker: F-Droid build metadata selects the build system and its build-server toolchain. The exact metadata recipe still needs to be tested against the submitted source revision.
 
 ## Android Studio
 
@@ -99,3 +99,14 @@ Adjust the path only if AAPT2 is installed elsewhere. Do not commit this absolut
 GitHub Actions uses JDK 17, Gradle 8.9, Android SDK Platform 35, and Build Tools 35.0.0. It runs the debug APK build, unit tests, lint, and Compose instrumented tests on an API 35 emulator. The workflow supplies the matching AAPT2 path as a Gradle project property rather than changing tracked project configuration.
 
 A successful CI run verifies the configured build and automated tests; it does not replace testing on physical Android devices.
+
+
+## F-Droid build notes
+
+F-Droid builds NekOS from the submitted source revision and signs the resulting APK with the repository's signing key. Do not provide the private upstream keystore or GitHub Actions signing secrets to F-Droid.
+
+The current release configuration reads upstream signing credentials only from environment variables. When those variables are absent, the release variant can be built without the private upstream signing key; the resulting APK is unsigned and is intended only as a build output for a trusted distribution pipeline such as F-Droid.
+
+Before proposing a build recipe, verify it in the F-Droid build environment. The project currently has no Gradle Wrapper, uses a root Gradle Kotlin DSL build with both `:app` and `:macrobenchmark` modules, and relies on Android Gradle Plugin 8.7.3 / Kotlin 2.0.21. Do not assume that a locally successful Android Studio build is sufficient evidence that the F-Droid build recipe works.
+
+See [F-Droid submission readiness](F-DROID_SUBMISSION.md) for the current checklist and unresolved review items.
