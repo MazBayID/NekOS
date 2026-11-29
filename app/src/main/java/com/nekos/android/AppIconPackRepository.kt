@@ -49,27 +49,36 @@ internal fun resolveAppIconGlyph(
  * independent from SkinAssetResolver and IconCatalogRepository.
  */
 internal class AppIconPackRepository(context: Context) {
+    private data class Manifest(
+        val entries: Map<String, AppIconPackEntry>,
+        val defaultGlyph: String
+    )
+
     private val assets: AssetManager = context.applicationContext.assets
-    private val entries by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { loadEntries() }
-    private val defaultGlyph by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { loadDefaultGlyph() }
+    private val manifest by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { loadManifest() }
     private val keywordRules by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { loadKeywordRules() }
 
     fun loadIcon(packageName: String, label: String): ResolvedAppIcon? {
-        val entry = entries[packageName]
+        val iconManifest = manifest
+        val entry = iconManifest.entries[packageName]
         entry?.iconPath?.let { path ->
             decode(path)?.let { return ResolvedAppIcon(it, isGlyph = false) }
         }
 
-        val glyph = resolveAppIconGlyph(entry, packageName, label, keywordRules, defaultGlyph)
+        val glyph = resolveAppIconGlyph(
+            entry, packageName, label, keywordRules, iconManifest.defaultGlyph
+        )
         return decode(glyphAssetPath(glyph))?.let { ResolvedAppIcon(it, isGlyph = true) }
     }
 
-    private fun loadEntries(): Map<String, AppIconPackEntry> = runCatching {
+    private fun loadManifest(): Manifest = runCatching {
         val root = assets.open("app_icon_map.json").bufferedReader().use { JSONObject(it.readText()) }
         val schemaVersion = root.optInt("schema_version", 1)
         require(schemaVersion in 1..2) { "Unsupported NekOS icon map schema: $schemaVersion" }
+        val defaultGlyph = root.optString("default_glyph", "paw")
+            .takeIf(::isSafeGlyphName) ?: "paw"
         val apps = root.getJSONArray("apps")
-        buildMap {
+        val entries = buildMap {
             for (index in 0 until apps.length()) {
                 val item = apps.optJSONObject(index) ?: continue
                 val packageName = item.optString("package").takeIf(::isSafePackageName) ?: continue
@@ -81,12 +90,10 @@ internal class AppIconPackRepository(context: Context) {
                 putIfAbsent(packageName, AppIconPackEntry(iconPath, glyph, source))
             }
         }
-    }.getOrDefault(emptyMap())
-
-    private fun loadDefaultGlyph(): String = runCatching {
-        val root = assets.open("app_icon_map.json").bufferedReader().use { JSONObject(it.readText()) }
-        root.optString("default_glyph", "paw").takeIf(::isSafeGlyphName) ?: "paw"
-    }.getOrDefault("paw")
+        Manifest(entries, defaultGlyph)
+    }.getOrElse {
+        Manifest(emptyMap(), "paw")
+    }
 
     private fun loadKeywordRules(): List<AppIconKeywordRule> = runCatching {
         val root = assets.open("tools/keyword_rules.json").bufferedReader().use { JSONObject(it.readText()) }
