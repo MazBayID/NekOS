@@ -1,6 +1,6 @@
 # NekOS Repair Log
 
-Last updated: 2026-11-24
+Last updated: 2026-11-29
 
 ## Workflow
 One repair at a time: inspect current source -> make the smallest targeted change -> build and run relevant tests -> record commit and result -> proceed only after verification.
@@ -24,7 +24,7 @@ One repair at a time: inspect current source -> make the smallest targeted chang
 | 6 | Repair CI lint issue | IMPLEMENTED — lint passed | Commit `6209c78` replaces the invalid `fillMaxWidth(1.02f)` with full width plus a 1.02x graphics-layer scale anchored at the start, preserving the intentional visual bleed. CI #520 `lintDebug` passed. | Keep lint in CI |
 | 7 | Build-time resource asset optimization | REVIEWED — native pipeline retained; raw catalog asset conversion deferred pending benchmark | AAPT2 already compiles and crunches PNG resources; release PNG crunching is enabled by default. The 100 icon PNGs under `src/main/assets` total about 12.44 MiB and are not AAPT2 drawable resources. WebP lossless is a possible candidate, but conversion is deferred until file-by-file pixel/alpha and size comparisons can prove a benefit without visual regression. | Benchmark lossless WebP against the original catalog icons before any conversion; keep originals unchanged |
 | 8 | Android app archiving lifecycle | REVIEWED — Android 15+ path already supported by LauncherApps catalog; no safe code change indicated | Current `loadLaunchableApps()` uses `LauncherApps.getActivityList()`; Android's archived apps are exposed as displayable launcher entries through LauncherApps. Those entries therefore remain in `installedAppIds`, so Favorite/Tag cleanup retains them. Tapping the archived launcher entry follows Android's unarchive flow. Android 14 Play auto-archive is store/device dependent and needs physical-device validation; it is not equivalent to the Android 15 platform archive API. | Verify archive → visible in NekOS → tap to restore → Favorite/Tag retained on an Android 15 device; separately test Play auto-archive on Android 14 if available |
-| 9 | Package replacement and profile lifecycle | IMPLEMENTED — stale profile-marker cleanup hardened; package update callbacks already handled correctly | Android documents that an update is reported through `onPackageChanged`, while a package removed during update also uses `onPackageChanged` rather than `onPackageRemoved`. NekOS already refreshes the catalog from that callback. Profile removal now prunes persisted temporary/suspended markers by checking whether each profile serial still resolves, including when the removed `UserHandle` already returns serial `-1`. Added a unit test for retaining existing-profile markers and dropping deleted/malformed entries. | Run unit tests/build; verify update, profile quiet-mode off/on, and profile deletion on device |
+| 9 | Package replacement and profile lifecycle | IMPLEMENTED — automated verification passed | Android documents that an update is reported through `onPackageChanged`, while a package removed during update also uses `onPackageChanged` rather than `onPackageRemoved`. NekOS already refreshes the catalog from that callback. Profile removal now prunes persisted temporary/suspended markers by checking whether each profile serial still resolves, including when the removed `UserHandle` already returns serial `-1`. Added a unit test for retaining existing-profile markers and dropping deleted/malformed entries. CI #1398 passed unit tests, lint, APK builds, and emulator UI tests on 2026-11-29. | Physical-device verification of update, profile quiet-mode off/on, and profile deletion |
 
 ## Completed
 - Initial source-level audit and prioritization: completed 2026-11-23.
@@ -65,3 +65,32 @@ One repair at a time: inspect current source -> make the smallest targeted chang
 - [x] Keep build, unit tests, and lint in one runner/job. Splitting them into parallel runners would duplicate JDK/SDK setup and Gradle configuration/cache work, increasing total billed minutes. No matrix is used, so `fail-fast` is not applicable.
 - [x] CI #520 completed successfully: APK build, unit tests, lint, Compose UI tests on Android emulator, and debug APK artifact upload all passed.
 - References: GitHub Actions dependency caching and workflow syntax; Gradle Actions setup-gradle v6 documentation.
+
+
+## Stage 4 — Pre-release memory and performance audit (2026-11-29)
+
+### Verified baseline
+- Branch baseline: `main` commit `70950e85e06249eca0344c444ba5f76d3f928953`.
+- CI run #1398 passed: debug/release APK builds, unit tests, lint, and Compose UI tests on an API 35 emulator.
+- The CI release-candidate artifact contains an unsigned APK of 6,048,822 bytes (about 5.77 MiB). This is the current comparison baseline, not a signed public release.
+- The packaged app icon map contains 15,343 package entries (699 full-artwork mappings and 14,644 glyph-only mappings). The JSON is 2.73 MB uncompressed and compresses to about 289 KiB in the APK. The 699 full icons are already 96×96 WebP; no resizing/conversion is justified.
+- Startup logo is animated WebP at 640×360 with 30 frames; preserve the animation and current source unless profiling demonstrates a measurable cost.
+
+### Audit findings
+1. **High — Compose-held artwork survives cache trimming.** App icon, Tag icon, and wallpaper state already have explicit invalidation paths. However, `SkinUiIcon`, `rememberThemedUiArtwork`, `rememberDialogMotifBrush`, `TopFrame`, and the Home Tag frame retain `ImageBitmap`/Brush references in Compose state keyed only by skin generation. Clearing `SkinAssetResolver` and `UiArtworkColorizer` caches does not release those references. Add one shared artwork-memory generation/enable state and invalidate these composables on trim; reload only after the launcher resumes.
+2. **High — Official Store preview image loading is unbounded.** `OfficialStorePreview` uses `URL.openStream()` without explicit connection/read timeouts, response-size limit, image-dimension validation, or downsampling. Store rows are composed in a regular `Column` via `forEach`, so multiple previews can load concurrently and each image is decoded at its original size. Add bounded network reads, dimension checks, target-size decoding, cancellation/disconnect handling, and a concurrency limit.
+3. **Medium — Installed-skin badge work runs on the main thread.** The Skins settings page reads manifests, scans the skins directory for each custom skin, and decodes badge images inside `remember`. Move lookup/decode to IO, bound decoded dimensions, and resolve each skin directory once per inventory refresh.
+4. **Medium/low — Icon pack manifest is parsed twice.** `AppIconPackRepository` parses the 2.73 MB `app_icon_map.json` once for its 15,343-entry map and again for `defaultGlyph`. Parse shared metadata once and retain only the needed values.
+5. **Review only — Cache concurrency and aggregate budget.** `IconCatalogRepository.loadBitmap` is synchronized across decode/composition despite a two-permit picker semaphore; several `SkinAssetResolver` instances also own independent 8 MiB LRU caches. Measure before changing lock strategy or cache sizes; do not reduce cache budgets blindly.
+6. **No source-level defect found — Existing bounded caches and decode paths.** App icon RAM cache is catalog-sized and capped at 24 MiB; icon disk cache is capped at 32 MiB; Tag/UI artwork caches are bounded; wallpapers are sampled to at most 2048 px and cleared on trim. Preserve these limits pending runtime profiling.
+
+### Repair order
+- [ ] P1: Add shared artwork memory invalidation on trim/resume; cover every Compose-held artwork reference and add focused tests.
+- [ ] P1: Harden Official Store preview fetching/decoding with bounded bytes, bounded dimensions, timeouts, cancellation, and limited parallelism.
+- [ ] P2: Move installed-skin directory/manifest/badge work off the main thread and remove repeated directory scans.
+- [ ] P2: Parse the app icon map once and reuse its metadata.
+- [ ] P3: Reassess cache lock contention and aggregate cache usage only if profiling or a focused benchmark confirms a measurable bottleneck.
+- [ ] Final: Run unit tests, lint, debug/release builds, and emulator UI tests; compare release APK size to the 6,048,822-byte baseline. Physical-device memory/scroll/startup profiling remains a separate validation item.
+
+### Audit limitation
+This is a source and build-artifact audit. No physical Android device or Android Studio memory profiler is attached to this session, so peak PSS/RSS, frame timing, cold-start duration, and real-device low-memory behavior have not been measured.
