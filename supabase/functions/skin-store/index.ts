@@ -55,9 +55,14 @@ function requestIp(req:Request) {
 }
 async function rateLimit(req:Request,route:string,identityKind:string,identityValue:string,windowSeconds:number,maxRequests:number,origin:string) {
   const keyHash=await rateLimitHash(identityKind,identityValue);
-  const allowed=await rpc("skin_store_rate_limit",{
-    p_route:route,p_key_hash:keyHash,p_window_seconds:windowSeconds,p_max_requests:maxRequests
-  });
+  let allowed:boolean;
+  try {
+    allowed=await rpc("skin_store_rate_limit",{
+      p_route:route,p_key_hash:keyHash,p_window_seconds:windowSeconds,p_max_requests:maxRequests
+    });
+  } catch {
+    throw new Error("rate_limit_unavailable");
+  }
   if(allowed===true)return null;
   if(allowed!==false)throw new Error("rate_limit_unavailable");
   return new Response(JSON.stringify({error:"rate_limit_exceeded",retry_after_seconds:windowSeconds}),{
@@ -1099,7 +1104,7 @@ Deno.serve(async(req:Request)=>{
       message,
       stack: error instanceof Error ? error.stack : undefined
     }));
-    const status=["midtrans_not_configured","paypal_not_configured","paypal_webhook_not_configured"].includes(message)?503:
+    const status=["midtrans_not_configured","paypal_not_configured","paypal_webhook_not_configured","rate_limit_unavailable"].includes(message)?503:
       message==="already_owned"?409:
       message==="skin_not_found"?404:400;
     return fail(message,status,origin);
