@@ -302,6 +302,7 @@ internal fun NekOSSettingsDialog(
     onShowDrawerHint: () -> Unit,
     onOpenRepository: () -> Unit,
     installedSkins: List<InstalledSkin>,
+    skinRepository: SkinRepository,
     activeSkinId: String,
     officialStoreSkins: List<OfficialStoreSkin>,
     isOfficialStoreLoading: Boolean,
@@ -708,40 +709,22 @@ internal fun NekOSSettingsDialog(
                             ) {
                                 rowSkins.forEach { skin ->
                                     val selected = skin.id == activeSkinId
-                                    val skinBadgeIcon = remember(
-                                        context, skin.id, artworkMemoryGeneration, artworkMemoryEnabled
+                                    var skinBadgeIcon by remember(
+                                        skin.id, artworkMemoryGeneration
+                                    ) {
+                                        mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+                                    }
+                                    LaunchedEffect(
+                                        context, skin.id, skin.isBuiltIn,
+                                        artworkMemoryGeneration, artworkMemoryEnabled
                                     ) {
                                         if (!artworkMemoryEnabled) {
-                                            null
-                                        } else if (skin.isBuiltIn) {
+                                            skinBadgeIcon = null
+                                            return@LaunchedEffect
+                                        }
+                                        skinBadgeIcon = withContext(Dispatchers.IO) {
                                             runCatching {
-                                                context.assets.open("skins/default/components/tag_badge/badge_cat.webp").use {
-                                                    BitmapFactory.decodeStream(it)?.asImageBitmap()
-                                                }
-                                            }.getOrNull()
-                                        } else {
-                                            runCatching {
-                                                val root = java.io.File(context.filesDir, "skins").canonicalFile
-                                                val skinDirectory = root.listFiles()
-                                                    ?.firstOrNull { directory ->
-                                                        if (!directory.isDirectory) return@firstOrNull false
-                                                        val manifest = java.io.File(directory, "skin.json")
-                                                        if (!manifest.isFile) return@firstOrNull false
-                                                        org.json.JSONObject(manifest.readText(Charsets.UTF_8))
-                                                            .optJSONObject("skin")
-                                                            ?.optString("id") == skin.id
-                                                    }
-                                                    ?.canonicalFile
-                                                    ?: return@runCatching null
-                                                if (skinDirectory.parentFile != root) return@runCatching null
-                                                val badgeFile = java.io.File(
-                                                    skinDirectory,
-                                                    "components/tag_badge/badge_cat.webp"
-                                                ).canonicalFile
-                                                if (!badgeFile.path.startsWith(skinDirectory.path + java.io.File.separator) ||
-                                                    !badgeFile.isFile
-                                                ) return@runCatching null
-                                                BitmapFactory.decodeFile(badgeFile.absolutePath)?.asImageBitmap()
+                                                loadSkinBadgeIcon(context, skin, skinRepository)
                                             }.getOrNull()
                                         }
                                     }
