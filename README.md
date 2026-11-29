@@ -16,9 +16,19 @@ NekOS is a simple Android launcher with a cozy-tech, cat-themed look. It brings 
 
 The goal is simple: **make your apps comfortable to find, organize, and open.**
 
+## Download
+
+**Latest release: [NekOS 1.0.1](https://github.com/MazBayID/NekOS/releases/tag/v1.0.1)**
+
+- [Download the APK](https://github.com/MazBayID/NekOS/releases/download/v1.0.1/app-release.apk)
+- [Download the SHA-256 checksum](https://github.com/MazBayID/NekOS/releases/download/v1.0.1/app-release.sha256)
+- [Read the 1.0.1 release notes](docs/releases/v1.0.1.md)
+
+To verify the downloaded APK, compare its SHA-256 digest with the value in the checksum file.
+
 ## Screenshots
 
-The following screenshots show the NekOS 1.0.0 interface.
+The screenshots below show the NekOS 1.0.0 interface. They are retained as historical product screenshots; the current release is NekOS 1.0.1.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss1.webp" alt="NekOS 1.0.0 Home screen with visible Tags" width="32%">
@@ -34,6 +44,7 @@ The following screenshots show the NekOS 1.0.0 interface.
   <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss7.webp" alt="NekOS 1.0.0 Launcher settings" width="32%">
   <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss8.webp" alt="NekOS 1.0.0 Tag manager" width="32%">
 </p>
+
 ## Features
 
 - **Favorite Grid** — 15 slots arranged in a 5 × 3 grid. Keep frequently used apps on Home.
@@ -42,6 +53,8 @@ The following screenshots show the NekOS 1.0.0 interface.
 - **App Search** — find apps by any part of their name, without case sensitivity.
 - **App Actions** — open App info, add or remove favorites, and request uninstall through Android's system interface.
 - **Personal appearance** — choose a built-in Home background or use a custom wallpaper.
+- **Skin System** — import skin packages from ZIP files, switch between installed skins, and remove skins you no longer use. The built-in skin provides the default visual assets.
+- **Official Skin Store** — browse the online skin catalog and install available skins. Paid skins use the Store checkout and entitlement flow.
 - **Multi-profile awareness** — app entries are identified by app and Android profile, helping keep work or other profiles distinct.
 
 For implementation-level details and current limitations, see the [Feature Inventory](docs/FEATURE_INVENTORY.md).
@@ -74,14 +87,14 @@ NekOS is not intended to become a feature-heavy launcher. It deliberately avoids
 ## Project status
 
 - **Source version:** 1.0.1 (versionCode 6)
-- **Latest published APK:** 1.0.0 (versionCode 5)
+- **Latest published APK:** 1.0.1 (versionCode 6)
 - **Application ID:** `com.nekos.android`
 - **Platform:** Android 8.0 (API 26) and newer
 - **Target SDK:** 35
-- **Status:** in active development; not yet a stable production release
-- **Latest release notes:** [NekOS 1.0.1 source release notes](docs/releases/v1.0.1.md) · [Previous published release: 1.0.0](docs/releases/v1.0.0.md)
+- **Status:** in active development
+- **Latest release notes:** [NekOS 1.0.1](docs/releases/v1.0.1.md) · [Previous release: 1.0.0](docs/releases/v1.0.0.md)
 
-The feature list describes what is implemented in the source on `main`; it does not mean every interaction has been verified on every Android device. Physical-device checks and stability improvements remain part of development.
+The feature list describes what is implemented in the source on `main`; it does not mean every interaction has been verified on every Android device. Automated tests and emulator checks do not replace physical-device testing.
 
 ## Build
 
@@ -92,7 +105,7 @@ The feature list describes what is implemented in the source on `main`; it does 
 3. Allow Gradle sync to finish.
 4. Run the `app` configuration on an Android device or emulator.
 
-The project uses Kotlin, Jetpack Compose, Android Gradle Plugin 8.7.3, Gradle 8.9 in CI, and Java 17. This repository does not currently include a Gradle Wrapper; use a compatible local Gradle installation or Android Studio's configured Gradle distribution. A wrapper is not by itself a prerequisite for an F-Droid build.
+The project uses Kotlin, Jetpack Compose, Android Gradle Plugin 8.7.3, Gradle 8.9 in CI, and Java 17. This repository does not currently include a Gradle Wrapper; use a compatible local Gradle installation or Android Studio's configured Gradle distribution.
 
 ### Termux
 
@@ -106,16 +119,15 @@ Adjust the path only if AAPT2 is installed elsewhere. See [Building NekOS](docs/
 
 ## Repository map
 
-- `app/` — Android application source and resources.
-- `main_assets/branding/` — logos, concept artwork, and project visuals.
-- `main_assets/icons/app/` — 100 application-style icons and their index.
-- `main_assets/icons/ui/` — 120 interface icons and their index.
-- `main_assets/dynamic/` — animated UI artwork and frame assets.
+- `app/` — Android application source, resources, and bundled runtime assets.
+- `main_assets/branding/` — logos and project visuals.
+- `main_assets/icon_pack-v2/` — source icon pack, application icon mappings, catalogs, and related tools.
+- `app/src/main/assets/skins/default/` — default skin assets bundled with the application.
+- `nekos_skin_kit/` — skin format, default-skin reference, authoring tools, validation tools, and creator documentation.
 - `user_screenshot/` — screenshots used in this README.
 - `docs/FEATURE_INVENTORY.md` — implementation status and known gaps.
 - `docs/PRODUCT_DIRECTION.md` — product goals and intentionally excluded features.
 - `docs/BUILDING.md` — build environment notes.
-- `docs/F-DROID_SUBMISSION.md` — F-Droid readiness and submission checklist.
 - `THIRD_PARTY_NOTICES.md` — third-party software attributions and license details.
 
 ## License
