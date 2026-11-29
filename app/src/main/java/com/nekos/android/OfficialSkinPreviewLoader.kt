@@ -71,7 +71,10 @@ internal suspend fun loadOfficialSkinPreview(url: String): ImageBitmap? {
                     ?.substringBefore(';')
                     ?.trim()
                     ?.lowercase()
-                if (contentType != null && !contentType.startsWith("image/")) {
+                if (contentType != null &&
+                    !contentType.startsWith("image/") &&
+                    contentType != "application/octet-stream"
+                ) {
                     return@withContext null
                 }
 
