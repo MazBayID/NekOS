@@ -1,110 +1,151 @@
 # NekOS — Feature Inventory
 
-> Snapshot: 2026-11-29 (NekOS 1.0.0 release baseline; source on `main`)  
-> Scope: what the source code on `main` does today, compared with `PRODUCT_DIRECTION.md`.
+> Snapshot: 2026-11-29 (NekOS 1.0.1; source on `main`)  
+> Scope: implemented behavior visible in the current source, compared with `PRODUCT_DIRECTION.md`.
 
-A feature is marked **implemented** only when matching source code exists. This is not a claim that every edge case has been verified on every Android version or on physical devices.
+A feature is marked **implemented** when matching source code exists. This inventory does not claim that every edge case has been verified on every Android version or physical device.
 
 ## 1. Implemented
 
 ### Launcher foundation
-- Manifest exposes the launcher entry (`MAIN` + `HOME` + `DEFAULT`) and a normal app entry (`MAIN` + `LAUNCHER`).
-- Single Activity, Kotlin + Jetpack Compose.
-- Home layout orchestration lives in `HomeScreen.kt`; Favorite Slot, Tag Pill, and Tag Frame components live in `HomeComponents.kt`; App Drawer UI and app grid items live in `AppDrawer.kt`; reusable settings preview and card components live in `SettingsComponents.kt`.
-- Launchable apps come from `LauncherApps`, deduplicated per profile, sorted alphabetically by label using the device locale.
+- Manifest exposes both the Android Home launcher entry (`MAIN` + `HOME` + `DEFAULT`) and a normal app entry (`MAIN` + `LAUNCHER`).
+- Single Activity, Kotlin, and Jetpack Compose.
+- Launchable apps are discovered through `LauncherApps`, deduplicated per profile, and sorted alphabetically using the device locale.
 - App launch uses `LauncherApps`; App info and uninstall are handed to Android system screens.
-- The app list refreshes automatically on package added, removed, changed, and available/unavailable events, plus profile changes. Bursts of events are coalesced into one refresh. On resume the list is re-checked; it is kept as-is (so decoded icons are reused and Favorite icons do not re-animate) when nothing changed, and fully reloaded after a pending package event or an absence longer than 30 seconds.
-- Pressing Home while NekOS is open closes the drawer, Settings, and app/tag menus and returns to a clean Home. An in-progress tag edit is kept. The Activity uses `singleTask` so Home always returns to the same instance.
-- Back closes Settings, the app action menu, or the App Drawer in that order. At the clean launcher root, Back is consumed without leaving Home or sending the launcher task to the background. Dialogs retain their own Back/dismiss behavior.
-- Stale favorite and tag references are cleaned up after a refresh. References belonging to a stopped, locked, or quiet-mode profile are kept intact.
-- Launch failures show a short message (app no longer available, not allowed, or profile unavailable) instead of crashing.
-- The startup splash stays until the first app scan and cleanup finish; there is no fixed delay.
+- The app catalog reacts to package added, removed, changed, available/unavailable events, and profile changes. Bursts are coalesced into one refresh.
+- On resume, the catalog is retained when healthy and unchanged. A pending package event, a sufficiently long absence, or a previous failed scan triggers a refresh.
+- Stale favorite and tag references are cleaned after catalog refresh. References belonging to stopped, locked, or quiet-mode profiles are retained.
+- Launch failures show a short explanation rather than crashing.
+- Startup splash remains visible until the first app scan and collection cleanup finish; it does not use a fixed delay.
+- Pressing Android Home while NekOS is open returns to a clean Home state and closes transient launcher layers. An in-progress tag edit is dismissed.
+- Back closes Settings, the app action menu, or the App Drawer in order. Back at the clean launcher root is consumed so NekOS stays in the foreground. Dialogs retain their own dismissal behavior.
 
 ### Home Screen
 - Favorite Grid: 15 slots (5 × 3) at the bottom. Empty slots are preserved and never auto-filled.
-- Tag Rail: a framed vertical list on the right, about 38% of the available content width, showing up to five tags per page. Horizontal swipes change pages; centered page dots appear when needed, with the add control at the lower-right. Up to 10 tags can be created.
-- Header (top left): small secondary wordmark and a Settings (gear) button.
-- Wallpaper behind everything: three presets or a custom image.
-- Favorites launch on tap; long-press opens app actions; drag after long-press reorders or places into a slot.
+- Tag Rail: framed vertical list on the right, showing up to five tags per page. Horizontal swipes change pages; page dots appear when needed, with an add control beneath the list. Up to 10 tags can be created.
+- Header: secondary wordmark and Settings button.
+- Home background supports built-in wallpaper choices and a custom image, alongside the available background appearance choices.
+- Favorites launch on tap. Long-press opens app actions; drag reorders favorites or places an app into a slot.
 - A dismissible first-use App Drawer hint is shown once.
 
 ### App Drawer
-- Swipe up opens a panel covering about 60% of the screen. The swipe can start in the main Home canvas or anywhere in the Favorite band at the bottom; only the scrolling Tag Rail above that band is excluded. While the drawer is fully open, the upper 40% is a transparent close target.
-- Swipe down from the drawer handle closes it. Cancelled swipes do not open it.
-- Shows all launchable apps with native icons in an adaptive grid (minimum cell width 68 dp, so the number of columns depends on screen width).
-- Search matches any part of the app name, ignoring case. An empty result shows "No apps match your search". The keyboard offers a Search action that dismisses it, dragging the list also dismisses it, and the panel rises above the keyboard (keeping its height) so results stay visible while typing. Closing the drawer clears the search and the keyboard.
-- Tap launches; long-press opens App info, Add/Remove favorite, and Uninstall.
+- Swipe up opens a bottom panel occupying approximately 75% of the available screen height. The gesture can start in the Home canvas or Favorite area; the Tag Rail above the Favorite band is excluded.
+- The drawer handle supports swipe-down dismissal. Cancelled gestures do not open the drawer.
+- The panel adapts to the available height when the keyboard is visible.
+- Shows launchable apps with native Android icons in an adaptive grid; column count depends on screen width.
+- Search matches any part of the app name, ignoring case. Empty results show a no-match message.
+- Keyboard Search dismisses the keyboard; dragging the app list also dismisses it. Closing the drawer clears the search and keyboard.
+- Tap launches an app. Long-press opens App info, Add/Remove favorite, and Uninstall actions.
 
 ### Tag System
-- Create, edit, and delete tags; names are trimmed and limited to 24 characters.
-- Nine preset tag colors and an optional glyph from the bundled 36-icon skin catalog.
+- Create, edit, reorder, and delete tags. Names are trimmed and limited to 24 characters.
+- Nine preset tag colors and an optional glyph from the bundled semantic icon catalog.
 - Assign and unassign installed apps; tapping a tag opens its collection and tapping an app launches it.
-- The tag body has no long-press action. The six-dot handle at the right edge of each tag opens Edit/Delete, and long-press plus drag on the handle reorders tags. Order is persisted.
-- Deleting a tag, from either the options menu or the editor, asks for confirmation first.
+- The tag body has no long-press action. Its options handle opens Edit/Delete; long-press and drag on the handle reorders tags.
+- Deleting a tag asks for confirmation.
 - Tags are stored as versioned JSON in private SharedPreferences, with malformed-data and duplicate filtering.
+- Legacy numeric icon references are migrated to retained canonical IDs or the documented fallback while preserving other tag data.
 
 ### Settings
-- Opened with the gear button in the Home header.
-- **Appearance:** Warm paper, Soft sage, Cool mist.
-- **Wallpaper:** choose a custom image or remove it. The image is copied to app-private storage with file-size and decode-dimension limits.
-- **Home behavior:** show the App Drawer hint again.
-- **About:** version, MIT license, copyright, and repository link.
+- Opened from the Home header.
+- **Appearance:** background appearance choices and shared UI color.
+- **Wallpaper:** built-in wallpaper selection, custom image selection, and removal. Custom images are copied to app-private storage with file-size and decode-dimension validation.
+- **Home behavior:** show the App Drawer gesture hint again.
+- **Launcher selection:** provides access to Android's launcher/default-home settings.
+- **Skins:** browse installed skins, import a skin ZIP, activate an installed skin, and remove an installed skin.
+- **Official Skin Store:** refresh the online catalog, inspect available skins, purchase paid skins through the configured checkout flow, install available/owned skins, and reinstall a previously purchased skin.
+- **About:** app version, license, copyright, and repository link.
+
+### Skin system
+
+#### Bundled and installed skins
+- The bundled `default` skin is always available and cannot be removed.
+- User-installed skins are stored in app-private files and registered through their validated `skin.json` manifest.
+- The active skin selection is persisted. If the selected skin is missing or invalid, the repository falls back to the bundled default.
+- Users can switch between installed skins and delete user-installed skins. Deleting the active skin first switches the active selection to the default skin.
+- Skin-dependent renderers are invalidated when a skin is installed, activated, deleted, or recovered after an interrupted update.
+- Missing or invalid skin artwork falls back per asset to the bundled default skin.
+
+#### ZIP import and validation
+- Skin import uses Android's document picker and accepts data-only ZIP packages.
+- The archive must contain `skin.json` at its root and use the supported schema version.
+- The installer rejects unsafe paths, unsupported paths, duplicate paths, invalid manifests, missing referenced assets, and invalid image dimensions.
+- Executable code and packages declaring a network requirement are rejected by the manifest compatibility checks.
+- Import limits include a 32 MB archive, 400 archive entries, 8 MB per file, 32 MB total extracted content, a bounded compression ratio, and a maximum image side of 4096 pixels.
+- Extraction occurs in a temporary staging directory. The installed directory is finalized only after validation succeeds.
+- Interrupted skin-directory updates have a recovery path that restores a valid backup or removes an obsolete backup.
+
+#### Runtime artwork
+- The bundled default skin is stored under `app/src/main/assets/skins/default/`.
+- Tag glyphs use the semantic icon catalog. Tag badges, TopFrame, TagFrame, UI glyphs, and optional motifs are resolved through the skin runtime.
+- White alpha-mask assets are tinted at runtime where applicable.
+- App icons remain the original Android app icons; wallpapers and app branding are separate from user skins.
+
+### Official Skin Store
+- The app can load the Store catalog from the configured backend.
+- Store actions distinguish available items, owned items, installed items, and pending purchases.
+- Paid skin purchases create a checkout flow and persist a pending-order marker before opening the payment page.
+- Returning to NekOS or closing the checkout triggers payment-status reconciliation. Confirmed purchases can be downloaded and installed; pending or failed states are handled separately.
+- Owned skins can be reinstalled when they are not currently installed.
+- Store downloads pass through the same local skin installer and validation path as imported ZIP packages.
+- The Store requires network access; this does not change the data-only and no-network contract for the skin package itself.
 
 ### UI icon consistency
 - Settings navigation rows and action cards use semantic skin UI glyphs for wallpaper, themes, skins, launcher selection, gesture hints, photo actions, skin import/store, and navigation.
 - Tag management and picker dialogs use UI glyphs for edit, color, app assignment, save, delete, cancel, close, search, and selection confirmation.
-- App Drawer search and clear controls use search/close glyphs; Home settings/add-tag controls and app action menu retain their existing UI glyphs.
-- Color and wallpaper choices keep their visual swatches/previews as the primary affordance; selected states use the shared check glyph.
+- App Drawer search and clear controls use search/close glyphs; Home Settings/add-tag controls and app action menus retain their UI glyphs.
+- Color and wallpaper choices use visual swatches/previews as the primary affordance; selected states use the shared check glyph.
 
 ### Accessibility and interaction
-- Favorite slots and drawer items expose button semantics; app items offer a TalkBack custom action for the action menu.
+- Favorite slots and drawer items expose button semantics.
+- App items provide a TalkBack custom action for the action menu.
 - Gesture handling distinguishes tap, long-press, drag, completed drag, and cancellation.
-- Back closes dialogs and menus, or returns from the drawer.
+- Back navigation closes the appropriate in-launcher layer; Android system dialogs retain their own behavior.
 
-### Assets and skin runtime
-- 103 files from `nekos_skin_kit/default_skin/` are bundled under `app/src/main/assets/skins/default/`, with the legacy icon map alongside them.
-- Tag icons render as a tinted badge mask plus a contrast-aware glyph; the picker now uses the 36 semantic glyph catalog.
-- TopFrame and TagFrame load the new white alpha-mask assets and tint with `SRC_IN`.
-- Seven UI glyph mappings now point to the new skin catalog.
-- Legacy numeric tag icon references migrate to canonical retained IDs; removed icons use the star fallback. Other tag fields are preserved.
-- Debug APK icon uses the new `apk_logo.webp`; release icon and startup wordmark remain separate.
-- App icons are always the original Android icons.
+### Backup behavior
+- Android application backup is enabled in the manifest.
+- Full-backup and data-extraction rule resources are configured.
+- NekOS does not currently expose a dedicated in-app backup/export or restore workflow. Actual backup coverage depends on Android's backup implementation and the configured rule files; do not promise that every launcher datum or downloaded skin is included.
 
-## 2. Gaps against the concept (to review)
+## 2. Remaining gaps and verification
 
-These are places where the code and `PRODUCT_DIRECTION.md` do not fully line up. Each needs a deliberate decision rather than a silent change.
+These are known areas where implementation or documentation still needs verification. They are not claims that a feature is entirely absent.
 
-| Area | Current state | Concept expectation | Suggested action |
-|---|---|---|---|
-| Drawer columns | Adaptive grid, not fixed | Not mandated; older docs claimed five columns | Keep adaptive, or fix to five columns if a consistent look matters more |
-| Home header | Small wordmark plus gear button | Product direction explicitly allows a small secondary wordmark and Settings access | No action; current implementation matches the direction |
-| Settings entry | Gear button only | Settings reachable from Home | No action; keep the direct, visible entry point |
-| Typography | System font; the Nunito Sans recommendation was removed from the docs | Warm, calm look | None |
-| Disabled or suspended single apps | Not specially handled; relies on launch error messages | "Check handling of disabled or unavailable apps" | Verify on a device and add explicit handling if needed |
-| Notification dots | No code found | Optional, only if needed | Leave out unless there is a clear need |
-| Skin packages | Bundled default skin is active; ZIP installation and skin selection are not implemented yet | Users can install and select data-only skins | Implement a validated installer, skin registry, and selection UI with per-file fallback |
-| Backup | `allowBackup` is enabled; there is no documented backup or export workflow | Personal data should survive | Document the behavior or add an explicit decision |
+| Area | Current state | Follow-up |
+|---|---|---|
+| Disabled or suspended apps | No dedicated disabled-app state is described in the launcher inventory; launch failures are handled with user feedback | Verify behavior for disabled, suspended, and unavailable apps on supported Android versions |
+| Backup coverage | Android backup is enabled and rule files exist; no in-app export/restore workflow | Inspect the backup rule resources and verify which user data is actually included |
+| Skin compatibility | ZIP and manifest validation exist, including image and path constraints | Continue testing malformed archives, compatibility edge cases, and fallback rendering |
+| Official Store lifecycle | Catalog, checkout, pending-payment reconciliation, download, and install paths exist | Continue end-to-end testing across payment success, pending, cancellation, failure, refund, and reinstall scenarios |
+| Physical-device rendering | Asset loading and tinting are implemented | Verify badge/glyph composition, TopFrame atlas crops, TagFrame slices, wallpaper scaling, and UI glyph tinting on physical devices |
 
-## 3. Next steps
+## 3. Deliberately deferred product scope
 
-Follow the reskin migration in small verified stages while preserving launcher behavior.
+The following remain outside the implemented product scope unless explicitly approved as a product change:
+- Widget engine.
+- Nested folders.
+- Multiple Home pages.
+- News or recommendation feeds.
+- Complex automation.
+- A layout/behavior theme engine; the supported customization model is asset-only skins.
+- Excessive gesture customization.
+- AI tagging, alphabet or color search, and advanced gesture customization.
 
-1. Finish the ZIP installer, skin registry, skin selection UI, and validation tests.
-2. Run CI build, unit tests, lint, and emulator UI tests for the current migration.
-3. Verify the badge/glyph composition, TopFrame atlas crops, TagFrame slices, and UI glyph tinting on a physical device.
-4. Verify old tag IDs migrate correctly and all tag metadata/order survives an app upgrade.
-5. Re-check Home refresh, drawer gestures, drag-and-drop, wallpaper selection, and app launch after the asset migration.
+## 4. Automated tests
 
-## 4. Explicitly deferred
+The repository contains unit and instrumented tests covering areas including:
+- Favorite slot operations and persistence.
+- Tag persistence, ordering, and normalization.
+- Icon catalog loading and asset paths.
+- App Drawer filtering and label sorting.
+- Launcher interaction controller, popup positioning, gesture thresholds, and integration.
+- Reference cleanup and app identity.
+- Wallpaper validation.
+- Item accessibility.
+- Skin installer validation, repository behavior, and skin-related runtime behavior where covered by the current test suite.
 
-Widget engine, nested folders, multiple Home pages, feeds or recommendations, complex automation, a layout/behavior theme engine (the asset-only skin contract is the supported customization model), many gestures, AI tagging, alphabet or color search, and advanced gesture customization. Add none of these implicitly.
+Test presence is not proof that every user journey or device-specific behavior has been verified. Keep CI green and run focused device checks for high-risk flows.
 
-## 5. Automated tests
+## 5. Maintenance
 
-Unit and instrumented tests exist for: favorite slot operations and persistence, tag persistence, tag ordering and normalization, icon catalog loading and asset paths, drawer filtering, label sorting, interaction controller, popup positioning, gesture thresholds and integration, reference cleanup, app identity, wallpaper validation, and item accessibility.
-
-Presence of tests is not complete verification of every user journey. Keep CI green and do focused device checks at each checkpoint.
-
-## 6. Maintenance
-
-Update this file whenever a feature is added, removed, or deferred. Keep implementation status separate from product intent.
+Update this file whenever a feature is added, removed, or deferred. Keep implemented behavior, known verification gaps, and product intent separate. Do not describe a shipped feature as a future capability.
