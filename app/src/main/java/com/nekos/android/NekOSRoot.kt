@@ -407,6 +407,7 @@ internal fun NekOSRoot(
                     iconCatalogRepository.trimMemory()
                     SkinAssetResolver.trimAllCaches()
                     UiArtworkColorizer.trimMemory()
+                    LauncherArtworkMemoryState.trim()
                     isWallpaperTrimmed = true
                     wallpaperLoadGeneration++
                     wallpaperBitmap = null
@@ -421,6 +422,7 @@ internal fun NekOSRoot(
                 iconCatalogRepository.trimMemory()
                 SkinAssetResolver.trimAllCaches()
                 UiArtworkColorizer.trimMemory()
+                LauncherArtworkMemoryState.trim()
                 isWallpaperTrimmed = true
                 wallpaperLoadGeneration++
                 wallpaperBitmap = null
@@ -434,6 +436,7 @@ internal fun NekOSRoot(
         // Re-enable caches only when a critical memory trim actually disabled them.
         iconBitmapCache.resumeAfterBackground()
         iconCatalogRepository.resumeAfterBackground()
+        LauncherArtworkMemoryState.resume()
     }
     LaunchedEffect(apps.size) {
         if (apps.isNotEmpty()) {
