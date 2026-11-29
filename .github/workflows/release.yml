@@ -163,6 +163,53 @@ jobs:
           echo "Signing certificate continuity verified."
           sha256sum "$APK" | tee app-release.sha256
 
+      - name: Download v0.7.1 APK for API 26 upgrade test
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://github.com/MazBayID/NekOS/releases/download/v0.7.1/app-release.apk" \
+            --output "$RUNNER_TEMP/nekos-v0.7.1.apk"
+          test -s "$RUNNER_TEMP/nekos-v0.7.1.apk"
+
+      - name: Test R8 Release APK and in-place upgrade on Android API 26
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 26
+          target: default
+          arch: x86
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            LEGACY_APK="$RUNNER_TEMP/nekos-v0.7.1.apk"
+            RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
+            PACKAGE="com.nekos.android"
+
+            adb wait-for-device
+            adb install "$LEGACY_APK"
+            adb shell pm path "$PACKAGE"
+            adb logcat -c
+            adb shell monkey -p "$PACKAGE" 1
+            sleep 8
+            adb shell pidof "$PACKAGE"
+
+            adb install -r "$RELEASE_APK"
+            INSTALLED_PACKAGE="$(adb shell dumpsys package "$PACKAGE")"
+            echo "$INSTALLED_PACKAGE" | grep -E "versionCode=5|versionName=1.0.0"
+            adb logcat -c
+            adb shell monkey -p "$PACKAGE" 1
+            sleep 10
+            adb shell pidof "$PACKAGE"
+
+            CRASH_LOG="$(adb logcat -d -s AndroidRuntime:E)"
+            if echo "$CRASH_LOG" | grep -q "FATAL EXCEPTION"; then
+              echo "$CRASH_LOG"
+              echo "NekOS Release APK crashed on Android API 26."
+              exit 1
+            fi
+            echo "R8 Release APK launch and v0.7.1 in-place upgrade passed on Android API 26."
+
       - name: Upload signed APK test artifact
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v6
