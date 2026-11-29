@@ -16,7 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -65,6 +67,10 @@ class AppIconBitmapCache(
     }
     private val loadSemaphore = Semaphore(2)
     private val keyLocks = KeyedMutex()
+    // Disk persistence is rebuildable work: never make an icon wait for PNG compression or fsync.
+    private val diskWriteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val diskWritesSincePrune = AtomicInteger(DISK_PRUNE_INTERVAL - 1)
+    private val diskPruneLock = Any()
 
     private val memoryState = CacheMemoryState()
 
@@ -147,8 +153,9 @@ class AppIconBitmapCache(
 
                 val bitmap = withContext(Dispatchers.IO) {
                     val diskBitmap = readDiskBitmap(cacheKey)
-                    val decodedBitmap = diskBitmap ?: createAppIcon(app).also {
-                        writeDiskBitmap(cacheKey, it)
+                    val decodedBitmap = diskBitmap ?: createAppIcon(app).also { bitmap ->
+                        // Return the decoded icon immediately; persistence must not delay first paint.
+                        diskWriteScope.launch { writeDiskBitmap(cacheKey, bitmap) }
                     }
                     decodedBitmap.asImageBitmap()
                 }
@@ -270,9 +277,9 @@ class AppIconBitmapCache(
         val temporary = File(diskDirectory, "${target.name}.${System.nanoTime()}.tmp")
         try {
             val compressed = FileOutputStream(temporary).use { output ->
-                val success = bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
-                if (success) output.fd.sync()
-                success
+                // This cache is disposable and atomically replaced, so forcing every
+                // small PNG to stable storage only adds latency to icon generation.
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
             }
             if (!compressed) {
                 temporary.delete()
@@ -292,7 +299,14 @@ class AppIconBitmapCache(
                     StandardCopyOption.REPLACE_EXISTING
                 )
             }
-            pruneDiskCache()
+            // Pruning scans and sorts the cache directory. Batch it rather than
+            // repeating that work for every newly generated app icon.
+            synchronized(diskPruneLock) {
+                if (diskWritesSincePrune.incrementAndGet() >= DISK_PRUNE_INTERVAL) {
+                    pruneDiskCache()
+                    diskWritesSincePrune.set(0)
+                }
+            }
         } catch (_: Exception) {
             temporary.delete()
         }
@@ -316,6 +330,10 @@ class AppIconBitmapCache(
             val size = file.length()
             if (file.delete()) totalBytes -= size
         }
+    }
+
+    private companion object {
+        const val DISK_PRUNE_INTERVAL = 32
     }
 
     private fun diskFile(cacheKey: String): File =
