@@ -85,12 +85,17 @@ One repair at a time: inspect current source -> make the smallest targeted chang
 6. **No source-level defect found — Existing bounded caches and decode paths.** App icon RAM cache is catalog-sized and capped at 24 MiB; icon disk cache is capped at 32 MiB; Tag/UI artwork caches are bounded; wallpapers are sampled to at most 2048 px and cleared on trim. Preserve these limits pending runtime profiling.
 
 ### Repair order
-- [ ] P1: Add shared artwork memory invalidation on trim/resume; cover every Compose-held artwork reference and add focused tests.
-- [ ] P1: Harden Official Store preview fetching/decoding with bounded bytes, bounded dimensions, timeouts, cancellation, and limited parallelism.
-- [ ] P2: Move installed-skin directory/manifest/badge work off the main thread and remove repeated directory scans.
-- [ ] P2: Parse the app icon map once and reuse its metadata.
-- [ ] P3: Reassess cache lock contention and aggregate cache usage only if profiling or a focused benchmark confirms a measurable bottleneck.
+- [x] P1: Add shared artwork memory invalidation on trim/resume; applied to app-independent artwork states, Store previews, and skin badges; focused lifecycle test added (CI pending).
+- [x] P1: Harden Official Store preview fetching/decoding with trusted HTTPS bucket validation, a 2 MiB byte cap, source dimension checks, 256 px sampling, 8-second timeouts, cancellation/disconnect handling, two-request concurrency, and viewport-only loading (CI pending).
+- [x] P2: Move installed-skin inventory refreshes and badge decoding to IO; replace per-badge full-directory scans with safe direct directory lookup; load the Tag icon catalog on IO (CI pending).
+- [x] P2: Parse the app icon map once and reuse its default-glyph metadata (CI pending).
+- [x] P3: No blind cache-budget or lock changes; defer aggregate cache/lock tuning until physical-device profiling provides evidence.
 - [ ] Final: Run unit tests, lint, debug/release builds, and emulator UI tests; compare release APK size to the 6,048,822-byte baseline. Physical-device memory/scroll/startup profiling remains a separate validation item.
+
+### Implementation status
+- Changes are isolated in draft PR #116: https://github.com/MazBayID/NekOS/pull/116.
+- Current automated verification is pending for the latest branch head. The previous CI run on baseline commit #1398 remains green.
+- The P1/P2 implementation checklist above is complete; final verification and any CI corrections remain open.
 
 ### Audit limitation
 This is a source and build-artifact audit. No physical Android device or Android Studio memory profiler is attached to this session, so peak PSS/RSS, frame timing, cold-start duration, and real-device low-memory behavior have not been measured.
