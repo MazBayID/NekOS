@@ -42,7 +42,7 @@ create table private.skin_entitlements (
   unique(device_id,skin_id)
 );
 
-\ir ../migrations/20261129044100_skin_store_refund_chargeback.sql
+\ir ../migrations/20261129044836_skin_store_refund_chargeback.sql
 
 insert into private.skin_orders(id,device_id,skin_id,amount,currency,status) values
 ('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',100,'IDR','paid'),
