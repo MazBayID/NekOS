@@ -101,3 +101,10 @@ One repair at a time: inspect current source -> make the smallest targeted chang
 
 ### Audit limitation
 This is a source, automated-test, emulator, and build-artifact audit. No physical Android device or Android Studio memory profiler is attached to this session, so peak PSS/RSS, frame timing, cold-start duration, and real-device low-memory behavior have not been measured. No runtime memory/CPU improvement is claimed without those measurements.
+
+## Documentation reconciliation — 2026-11-29
+
+- Corrected the earlier PR #116 status above: GitHub confirms PR #116 was **merged** into `main` on 2026-11-29. Merge commit: `660f4e369fff9e750554c67c654ad879be06c203`. The old statement that it remained open/draft is historical and superseded by this correction.
+- The merged PR contains the memory/performance work described in its summary. The PR's final state is closed and merged; do not interpret the earlier draft snapshot as current branch status.
+- CI run #1398 is the pre-PR baseline. CI run #1409 is the later PR-head verification cited by the audit; retain the distinction rather than treating the two runs as contradictory.
+- Physical-device profiling and visual verification remain outstanding where explicitly listed. Passing emulator/build tests is not a claim of measured real-device memory or frame-time improvement.
