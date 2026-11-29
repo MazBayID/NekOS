@@ -37,18 +37,18 @@ begin
     raise exception 'invalid_rate_limit_parameters';
   end if;
 
-  insert into private.skin_store_rate_limit_buckets(route,key_hash,window_started_at,request_count,updated_at)
+  insert into private.skin_store_rate_limit_buckets as bucket(route,key_hash,window_started_at,request_count,updated_at)
   values(p_route,p_key_hash,clock_timestamp(),1,clock_timestamp())
   on conflict(route,key_hash) do update
     set window_started_at = case
-          when private.skin_store_rate_limit_buckets.window_started_at <= clock_timestamp() - make_interval(secs => p_window_seconds)
+          when bucket.window_started_at <= clock_timestamp() - make_interval(secs => p_window_seconds)
           then clock_timestamp()
-          else private.skin_store_rate_limit_buckets.window_started_at
+          else bucket.window_started_at
         end,
         request_count = case
-          when private.skin_store_rate_limit_buckets.window_started_at <= clock_timestamp() - make_interval(secs => p_window_seconds)
+          when bucket.window_started_at <= clock_timestamp() - make_interval(secs => p_window_seconds)
           then 1
-          else private.skin_store_rate_limit_buckets.request_count + 1
+          else bucket.request_count + 1
         end,
         updated_at = clock_timestamp()
   returning window_started_at,request_count into v_started,v_count;
