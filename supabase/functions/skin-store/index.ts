@@ -459,12 +459,12 @@ async function handlePayPalWebhook(req: Request) {
     if (String(capture.id ?? "") !== captureId) return fail("paypal_capture_id_mismatch", 400);
     const eventOrderId = String(resource.supplementary_data?.related_ids?.order_id ?? "");
     const verifiedOrderId = String(capture.supplementary_data?.related_ids?.order_id ?? "");
-    if (!eventOrderId || !verifiedOrderId || eventOrderId !== verifiedOrderId) {
+    if (!verifiedOrderId || (eventOrderId && eventOrderId !== verifiedOrderId)) {
       return fail("paypal_capture_order_mismatch", 400);
     }
     const amountText = String(capture.amount?.value ?? "");
     const currency = String(capture.amount?.currency_code ?? "").toUpperCase();
-    if (currency !== "USD" || !/^\\d+(\\.\\d{1,2})?$/.test(amountText)) {
+    if (currency !== "USD" || !/^\d+(\.\d{1,2})?$/.test(amountText)) {
       return fail("paypal_capture_amount_invalid", 400);
     }
     const captureStatus = String(capture.status ?? "").toUpperCase();
