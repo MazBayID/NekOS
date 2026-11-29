@@ -37,6 +37,16 @@ internal fun isPurchasedSkinAvailableForReinstall(
     isInstalled: Boolean
 ): Boolean = skin.owned && skin.price > 0L && !isInstalled
 
+internal fun isTrustedSkinPreviewUrl(value: String): Boolean = runCatching {
+    val uri = URI(value)
+    uri.scheme == "https" &&
+        uri.host.equals("vizmufbfaghqucsoukne.supabase.co", ignoreCase = true) &&
+        (uri.port == -1 || uri.port == 443) &&
+        uri.userInfo == null &&
+        uri.path.startsWith("/storage/v1/object/public/skin-previews/") &&
+        uri.path.length > "/storage/v1/object/public/skin-previews/".length
+}.getOrDefault(false)
+
 internal fun isTrustedSkinDownloadUrl(value: String): Boolean = runCatching {
     val uri = URI(value)
     uri.scheme == "https" &&
