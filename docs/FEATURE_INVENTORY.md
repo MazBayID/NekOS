@@ -1,6 +1,6 @@
 # NekOS — Feature Inventory
 
-> Snapshot: 2026-11-25 (NekOS 1.0.0 reskin migration in progress)  
+> Snapshot: 2026-11-29 (NekOS 1.0.0 release baseline; source on `main`)  
 > Scope: what the source code on `main` does today, compared with `PRODUCT_DIRECTION.md`.
 
 A feature is marked **implemented** only when matching source code exists. This is not a claim that every edge case has been verified on every Android version or on physical devices.
