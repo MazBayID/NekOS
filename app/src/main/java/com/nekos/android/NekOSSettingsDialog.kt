@@ -3,9 +3,6 @@ package com.nekos.android
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
@@ -33,6 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Surface
 import androidx.compose.material3.LinearProgressIndicator
@@ -149,15 +148,13 @@ private fun OfficialStoreActionButton(
 @Composable
 private fun OfficialStorePreview(url: String) {
     val ocean = Color(0xFF114B56)
-    val view = LocalView.current
-    var isVisible by remember(url) { mutableStateOf(false) }
     val memoryGeneration = LauncherArtworkMemoryState.generation
     val memoryEnabled = LauncherArtworkMemoryState.isEnabled
     val imageState = remember(url, memoryGeneration) {
         mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
     }
-    LaunchedEffect(url, isVisible, memoryGeneration, memoryEnabled) {
-        if (!memoryEnabled || !isVisible) {
+    LaunchedEffect(url, memoryGeneration, memoryEnabled) {
+        if (!memoryEnabled) {
             imageState.value = null
             return@LaunchedEffect
         }
@@ -165,17 +162,8 @@ private fun OfficialStorePreview(url: String) {
     }
 
     Box(
-        modifier = Modifier
-            .size(width = 68.dp, height = 90.dp)
+        modifier = Modifier.size(width = 68.dp, height = 90.dp)
             .clip(RoundedCornerShape(9.dp))
-            .onGloballyPositioned { coordinates ->
-                val bounds = coordinates.boundsInWindow()
-                val root = view.rootView
-                val visible = root.width > 0 && root.height > 0 &&
-                    bounds.bottom > 0f && bounds.top < root.height.toFloat() &&
-                    bounds.right > 0f && bounds.left < root.width.toFloat()
-                if (visible != isVisible) isVisible = visible
-            }
     ) {
         val image = imageState.value
         if (image != null) {
@@ -424,7 +412,10 @@ internal fun NekOSSettingsDialog(
                         Column(
                 modifier = Modifier
                     .heightIn(max = availableDialogHeight * if (page == SettingsPage.OFFICIAL_SKIN_STORE) 0.68f else 0.58f)
-                    .verticalScroll(rememberScrollState()),
+                    .then(
+                        if (page == SettingsPage.OFFICIAL_SKIN_STORE) Modifier
+                        else Modifier.verticalScroll(rememberScrollState())
+                    ),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 when (page) {
@@ -827,188 +818,219 @@ internal fun NekOSSettingsDialog(
                     }
 
                     SettingsPage.OFFICIAL_SKIN_STORE -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                "OFFICIAL SKINS",
-                                color = SettingsMuted,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.9.sp
-                            )
-                            TextButton(
-                                onClick = onRefreshOfficialStore,
-                                enabled = !isOfficialStoreLoading
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    SkinUiIcon(
-                                        "icon_refresh.webp",
-                                        Color(0xFF287C9B),
-                                        "Refresh skins",
-                                        Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        if (isOfficialStoreLoading) "LOADING…" else "REFRESH",
-                                        color = Color(0xFF287C9B),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                        val categories = listOf("Free", "Basic", "Premium", "Exclusive")
+                        val categorySkins = remember(officialStoreSkins) {
+                            categories.associateWith { category ->
+                                officialStoreSkins.filter {
+                                    it.category.equals(category, ignoreCase = true)
                                 }
                             }
                         }
 
-                        if (isOfficialStoreLoading) {
-                            LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth().height(2.dp),
-                                color = SettingsAccent,
-                                trackColor = SettingsBorder
-                            )
-                        }
-
-                        if (officialStoreSkins.isEmpty() && !isOfficialStoreLoading) {
-                            Text(
-                                "No official skins available yet.",
-                                color = SettingsMuted,
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
-                        }
-
-                        listOf("Free", "Basic", "Premium", "Exclusive").forEach { category ->
-                            val categorySkins = officialStoreSkins.filter {
-                                it.category.equals(category, ignoreCase = true)
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 1.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    category.uppercase(),
-                                    color = SettingsMuted,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.9.sp
-                                )
-                                Text(
-                                    categorySkins.size.toString(),
-                                    color = SettingsMuted,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                            categorySkins.forEach { skin ->
-                            val installed = installedSkins.any { it.id == skin.skinKey || it.id == skin.id }
-                            val pending = skin.id in pendingStoreSkinIds
-                            val canReinstall = isPurchasedSkinAvailableForReinstall(skin, installed)
-                            val actionEnabled = storeBusySkinId != skin.id && !installed
-                            val actionLabel = when {
-                                installed -> "INSTALLED"
-                                storeBusySkinId == skin.id -> "PLEASE WAIT…"
-                                pending -> "CHECK & INSTALL"
-                                canReinstall -> "REINSTALL"
-                                skin.price <= 0L -> "INSTALL"
-                                else -> "BUY"
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(
-                                                Color(0xFF071A33),
-                                                Color(0xFF103B60),
-                                                Color(0xFF15566D)
-                                            )
-                                        )
-                                    )
-                                    .border(1.dp, Color(0xFF326783), RoundedCornerShape(10.dp))
-                                    .padding(7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
-                            ) {
-                                OfficialStorePreview(skin.previewUrl)
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = availableDialogHeight * 0.68f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            item(key = "official-store-header") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        skin.name,
-                                        color = Color.White,
-                                        fontSize = 13.sp,
+                                        "OFFICIAL SKINS",
+                                        color = SettingsMuted,
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        letterSpacing = 0.9.sp
                                     )
-                                    Text(
-                                        "BY ${skin.author.ifBlank { "NEKOS COMMUNITY" }.uppercase()}",
-                                        color = Color(0xFFB8D0E2),
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        letterSpacing = 0.35.sp,
-                                        maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                    )
-                                    if (skin.description.isNotBlank()) {
-                                        Text(
-                                            skin.description,
-                                            color = Color(0xFFC5D8E7),
-                                            fontSize = 10.sp,
-                                            maxLines = 2,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                        )
+                                    TextButton(
+                                        onClick = onRefreshOfficialStore,
+                                        enabled = !isOfficialStoreLoading
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            SkinUiIcon(
+                                                "icon_refresh.webp",
+                                                Color(0xFF287C9B),
+                                                "Refresh skins",
+                                                Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                if (isOfficialStoreLoading) "LOADING…" else "REFRESH",
+                                                color = Color(0xFF287C9B),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
                                     }
-                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+
+                            if (isOfficialStoreLoading) {
+                                item(key = "official-store-loading") {
+                                    LinearProgressIndicator(
+                                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                                        color = SettingsAccent,
+                                        trackColor = SettingsBorder
+                                    )
+                                }
+                            }
+
+                            if (officialStoreSkins.isEmpty() && !isOfficialStoreLoading) {
+                                item(key = "official-store-empty") {
+                                    Text(
+                                        "No official skins available yet.",
+                                        color = SettingsMuted,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(vertical = 8.dp)
+                                    )
+                                }
+                            }
+
+                            categories.forEach { category ->
+                                val skinsInCategory = categorySkins[category].orEmpty()
+                                item(key = "category-$category") {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 1.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Column(
-                                            verticalArrangement = Arrangement.spacedBy(1.dp)
-                                        ) {
-                                            Text(
-                                                if (skin.price <= 0L) "FREE" else "Rp ${"%,d".format(skin.price)}",
-                                                color = if (skin.price <= 0L) Color(0xFFB9F2A5) else Color(0xFFFFD6A6),
-                                                fontSize = 11.sp,
-                                                fontWeight = if (skin.price <= 0L) FontWeight.SemiBold else FontWeight.Bold,
-                                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-                                            )
-                                            if (skin.priceUsd > 0.0) {
-                                                Text(
-                                                    "US$ ${String.format(java.util.Locale.US, "%.2f", skin.priceUsd)}",
-                                                    color = Color(0xFFB8D0E2),
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.Medium
-                                                )
-                                            }
-                                        }
-                                        OfficialStoreActionButton(
-                                            label = actionLabel,
-                                            enabled = actionEnabled,
-                                            isInstall = skin.price <= 0L || pending || canReinstall,
-                                            onClick = {
-                                                onStoreAction(skin, pending) { installedId ->
-                                                    if (installedId != null) storeInstallPrompt = installedId to skin.name
-                                                }
-                                            }
+                                        Text(
+                                            category.uppercase(),
+                                            color = SettingsMuted,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.9.sp
+                                        )
+                                        Text(
+                                            skinsInCategory.size.toString(),
+                                            color = SettingsMuted,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Medium
                                         )
                                     }
                                 }
+                                items(
+                                    items = skinsInCategory,
+                                    key = { skin -> "skin-${skin.id}" }
+                                ) { skin ->
+                                    val installed = installedSkins.any {
+                                        it.id == skin.skinKey || it.id == skin.id
+                                    }
+                                    val pending = skin.id in pendingStoreSkinIds
+                                    val canReinstall = isPurchasedSkinAvailableForReinstall(skin, installed)
+                                    val actionEnabled = storeBusySkinId != skin.id && !installed
+                                    val actionLabel = when {
+                                        installed -> "INSTALLED"
+                                        storeBusySkinId == skin.id -> "PLEASE WAIT…"
+                                        pending -> "CHECK & INSTALL"
+                                        canReinstall -> "REINSTALL"
+                                        skin.price <= 0L -> "INSTALL"
+                                        else -> "BUY"
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(
+                                                        Color(0xFF071A33),
+                                                        Color(0xFF103B60),
+                                                        Color(0xFF15566D)
+                                                    )
+                                                )
+                                            )
+                                            .border(1.dp, Color(0xFF326783), RoundedCornerShape(10.dp))
+                                            .padding(7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        OfficialStorePreview(skin.previewUrl)
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                skin.name,
+                                                color = Color.White,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                "BY ${skin.author.ifBlank { "NEKOS COMMUNITY" }.uppercase()}",
+                                                color = Color(0xFFB8D0E2),
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                letterSpacing = 0.35.sp,
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                            )
+                                            if (skin.description.isNotBlank()) {
+                                                Text(
+                                                    skin.description,
+                                                    color = Color(0xFFC5D8E7),
+                                                    fontSize = 10.sp,
+                                                    maxLines = 2,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Spacer(Modifier.weight(1f))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                    Text(
+                                                        if (skin.price <= 0L) "FREE" else "Rp ${"%,d".format(skin.price)}",
+                                                        color = if (skin.price <= 0L) Color(0xFFB9F2A5) else Color(0xFFFFD6A6),
+                                                        fontSize = 11.sp,
+                                                        fontWeight = if (skin.price <= 0L) FontWeight.SemiBold else FontWeight.Bold,
+                                                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                                                    )
+                                                    if (skin.priceUsd > 0.0) {
+                                                        Text(
+                                                            "US$ ${String.format(java.util.Locale.US, "%.2f", skin.priceUsd)}",
+                                                            color = Color(0xFFB8D0E2),
+                                                            fontSize = 9.sp,
+                                                            fontWeight = FontWeight.Medium
+                                                        )
+                                                    }
+                                                }
+                                                OfficialStoreActionButton(
+                                                    label = actionLabel,
+                                                    enabled = actionEnabled,
+                                                    isInstall = skin.price <= 0L || pending || canReinstall,
+                                                    onClick = {
+                                                        onStoreAction(skin, pending) { installedId ->
+                                                            if (installedId != null) {
+                                                                storeInstallPrompt = installedId to skin.name
+                                                            }
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
+
+                            item(key = "official-store-footer") {
+                                Text(
+                                    "Paid skins unlock after payment confirmation.",
+                                    color = SettingsMuted,
+                                    fontSize = 9.sp
+                                )
                             }
                         }
-                        Text(
-                            "Paid skins unlock after payment confirmation.",
-                            color = SettingsMuted,
-                            fontSize = 9.sp
-                        )
                     }
                 }
             }
