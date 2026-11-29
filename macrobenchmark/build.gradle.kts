@@ -7,6 +7,11 @@ android {
     namespace = "com.nekos.android.macrobenchmark"
     compileSdk = 35
 
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
     defaultConfig {
         minSdk = 28
         targetSdk = 35
