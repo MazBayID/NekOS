@@ -77,7 +77,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build Debug and Release APKs, run unit tests, and lint
-        run: gradle assembleDebug assembleRelease :macrobenchmark:assemble testDebugUnitTest lintDebug -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/35.0.0/aapt2" --stacktrace
+        run: gradle assembleDebug assembleRelease assembleBenchmark :macrobenchmark:assembleBenchmark testDebugUnitTest lintDebug -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/35.0.0/aapt2" --stacktrace
 
       - name: Upload debug APK (internal test artifact)
         if: success()
