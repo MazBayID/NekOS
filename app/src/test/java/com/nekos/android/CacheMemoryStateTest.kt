@@ -109,6 +109,28 @@ class CacheMemoryStateTest {
     }
 
     @Test
+    fun artworkReferencesAreInvalidatedUntilTheLauncherResumes() {
+        LauncherArtworkMemoryState.resume()
+        val initialGeneration = LauncherArtworkMemoryState.generation
+
+        try {
+            LauncherArtworkMemoryState.trim()
+
+            assertFalse(LauncherArtworkMemoryState.isEnabled)
+            assertEquals(initialGeneration + 1, LauncherArtworkMemoryState.generation)
+
+            // Repeated pressure notifications must not keep changing the epoch.
+            LauncherArtworkMemoryState.trim()
+            assertEquals(initialGeneration + 1, LauncherArtworkMemoryState.generation)
+        } finally {
+            LauncherArtworkMemoryState.resume()
+        }
+
+        assertTrue(LauncherArtworkMemoryState.isEnabled)
+        assertEquals(initialGeneration + 2, LauncherArtworkMemoryState.generation)
+    }
+
+    @Test
     fun currentLoadCanStoreAndTrimClearsItAtomically() {
         val state = CacheMemoryState()
         var cachedValue = 0
