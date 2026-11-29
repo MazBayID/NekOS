@@ -44,6 +44,31 @@ function validOrigin(req:Request) {
   return !origin || origin===ORIGIN;
 }
 function hex(bytes:Uint8Array) { return [...bytes].map(v=>v.toString(16).padStart(2,"0")).join(""); }
+async function rateLimitHash(namespace:string,value:string) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(namespace+":"+value))));
+}
+function requestIp(req:Request) {
+  return req.headers.get("cf-connecting-ip")?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+}
+async function rateLimit(req:Request,route:string,key:string,windowSeconds:number,maxRequests:number,origin:string) {
+  const keyHash=await rateLimitHash(key,requestIp(req));
+  const allowed=await rpc("skin_store_rate_limit",{
+    p_route:route,p_key_hash:keyHash,p_window_seconds:windowSeconds,p_max_requests:maxRequests
+  });
+  if(allowed===true)return null;
+  if(allowed!==false)throw new Error("rate_limit_unavailable");
+  return new Response(JSON.stringify({error:"rate_limit_exceeded",retry_after_seconds:windowSeconds}),{
+    status:429,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",
+      "Retry-After":String(windowSeconds),...(origin===ORIGIN?{"Access-Control-Allow-Origin":ORIGIN,"Vary":"Origin"}:{})}
+  });
+}
+const DEVICE_RATE_LIMITS:Record<string,[number,number]> = {
+  catalog:[60,60],purchase:[5,600],cancel:[10,60],switch:[5,600],capture:[10,60],
+  status:[30,60],download:[10,60]
+};
 async function hmacDevice(androidId:string) {
   if (!DEVICE_SECRET || DEVICE_SECRET.length < 32) throw new Error("device_identity_not_configured");
   if (!/^[0-9a-fA-F]{16}$/.test(androidId)) throw new Error("invalid_android_id");
@@ -842,11 +867,20 @@ Deno.serve(async(req:Request)=>{
   try {
     if(path==="webhook"&&req.method==="POST")return await handleWebhook(req);
     if(path==="paypal-webhook"&&req.method==="POST")return await handlePayPalWebhook(req);
-    if(req.method==="GET")return json({skins:await catalog(origin)},200,origin);
+    if(req.method==="GET") {
+      const limited=await rateLimit(req,"public_catalog","ip",60,30,origin);
+      if(limited)return limited;
+      return json({skins:await catalog(origin)},200,origin);
+    }
     if(req.method!=="POST")return fail("method_not_allowed",405,origin);
     const body=await req.json();
     const deviceHash=await hmacDevice(String(body.android_id??""));
     const appVersion=String(body.app_version??"").slice(0,32)||null;
+    const ipLimited=await rateLimit(req,"ip_global","ip",60,120,origin);
+    if(ipLimited)return ipLimited;
+    const policy=DEVICE_RATE_LIMITS[path]??[60,60];
+    const deviceLimited=await rateLimit(req,path in DEVICE_RATE_LIMITS?path:"catalog","device",policy[0],policy[1],origin);
+    if(deviceLimited)return deviceLimited;
     if(path==="catalog")return json({skins:await catalog(origin,deviceHash,appVersion)},200,origin);
     if(path==="cancel")return await handleCancel(body,deviceHash,origin);
     if(path==="switch")return await handlePaymentSwitch(body,deviceHash,origin);
