@@ -362,11 +362,17 @@ internal fun TagFrame(
     val context = LocalContext.current
     val resolver = remember(context) { SkinAssetResolver(context) }
     val skinGeneration = SkinRuntimeState.generation
-    var frameBitmap by remember(resolver, skinGeneration) {
+    val memoryGeneration = LauncherArtworkMemoryState.generation
+    val memoryEnabled = LauncherArtworkMemoryState.isEnabled
+    var frameBitmap by remember(resolver, skinGeneration, memoryGeneration) {
         mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
     }
 
-    LaunchedEffect(resolver, skinGeneration) {
+    LaunchedEffect(resolver, skinGeneration, memoryGeneration, memoryEnabled) {
+        if (!memoryEnabled) {
+            frameBitmap = null
+            return@LaunchedEffect
+        }
         frameBitmap = withContext(Dispatchers.IO) {
             runCatching {
                 resolver.loadBitmap(
