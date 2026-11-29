@@ -24,7 +24,7 @@ NekOS uses a single Activity with Jetpack Compose. Keep the Activity responsible
 
 ## Interaction rules
 
-- Home layout: Favorite Grid (5 × 3) at the bottom, Tag Rail on the right, and App Drawer rising to about 60% of the screen height.
+- Home layout: Favorite Grid (5 × 3) at the bottom, Tag Rail on the right, and App Drawer rising to about 75% of the available screen height.
 - Tag Rail shows up to five tags per page. Horizontal swipes change pages; page indicators appear when more than one page exists. The current implementation allows up to ten tags total.
 - The add-tag control and page indicator sit below the framed tag list. Tag actions can move a tag to an adjacent page; dragging a tag handle reorders tags.
 - A normal tap launches the app.
