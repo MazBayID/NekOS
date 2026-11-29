@@ -329,7 +329,7 @@ Batas paket (usulan): ≤ 400 file, ≤ 8 MB per file, ≤ 32 MB total, gambar �
 
 ## 10. Mencoba di NekOS
 
-Setelah Fase 3 launcher selesai: **Launcher theme → Skin → Impor** → pilih `.zip` → aktifkan. Bila ditolak, pesan alasannya sama dengan kategori di §8. Lalu ulangi daftar uji di §7 di perangkat sungguhan dengan ke-12 warna Shared UI Color, mode terang/gelap, dan dialog kecil.
+Di NekOS: buka **Launcher theme → Skin → Impor** → pilih `.zip` → aktifkan skin yang terpasang. Bila ditolak, periksa pesan alasannya dan cocokkan dengan kategori di §8. Ulangi daftar uji di §7 di perangkat sungguhan dengan ke-12 warna Shared UI Color, mode terang/gelap, dan dialog kecil.
 
 ---
 
