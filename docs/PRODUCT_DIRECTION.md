@@ -93,13 +93,14 @@ Also deferred: AI tagging, alphabet or color search, and advanced gesture custom
 
 ## 10. Development priorities
 
-Do not add features first. Make the basics work well:
+NekOS 1.0.0 is the current released visual baseline. Do not describe the 1.0.0 reskin as an unfinished migration. Future work should remain focused on everyday reliability:
 
-1. Complete the skin installer, selection UI, per-file fallback, and package validation.
-2. Verify all skin assets and renderer geometry on physical devices.
-3. Keep app refresh, search, gestures, and drag-and-drop stable throughout the reskin.
-4. Preserve tag data during upgrades and skin changes.
+1. Decide whether user-installable skin packages and skin selection are worth implementing; they are a future capability, not a shipped 1.0.0 feature.
+2. Verify bundled skin assets and renderer geometry on physical devices.
+3. Keep app refresh, search, gestures, and drag-and-drop stable across supported Android versions.
+4. Preserve tag data during upgrades and any future skin changes.
 5. Keep wallpapers and native Android app icons independent from skins.
+6. Document the existing Android backup behavior or make an explicit product decision about it.
 
 ## 11. Design principles
 
