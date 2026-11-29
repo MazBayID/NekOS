@@ -55,14 +55,15 @@ begin
     return false;
   end if;
   if p_provider_payment_id is null or p_provider_payment_id = '' or
-     v_payment.provider_payment_id is distinct from p_provider_payment_id then
+     (v_payment.provider_payment_id is not null and
+      v_payment.provider_payment_id <> p_provider_payment_id) then
     return false;
   end if;
 
-  -- A late duplicate reversal is harmless and can repair a still-active entitlement
-  -- only when that entitlement still belongs to this exact order.
-  if v_order.status not in ('paid','refunded') or
-     v_payment.status not in ('completed','refunded') then
+  -- Provider-confirmed reversal may arrive before the success notification was
+  -- persisted locally. Make the order terminal even if it was still pending.
+  if v_order.status not in ('pending','paid','refunded') or
+     v_payment.status not in ('created','pending','approved','completed','refunded') then
     return false;
   end if;
 
@@ -72,6 +73,7 @@ begin
 
   update private.skin_payments
   set status = 'refunded',
+      provider_payment_id = coalesce(provider_payment_id,p_provider_payment_id),
       provider_payload = coalesce(p_payload,'{}'::jsonb),
       updated_at = now()
   where id = v_payment.id;
