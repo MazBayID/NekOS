@@ -1,22 +1,28 @@
 name: NekOS Release
 
 on:
-  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: nekos-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Build and verify internal release candidate APK
+  validate-workflow:
+    if: github.event_name == 'pull_request'
+    name: Validate release build configuration
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     steps:
-      - name: Checkout tagged source
+      - name: Checkout pull request source
         uses: actions/checkout@v6
 
       - name: Set up JDK 17
@@ -36,7 +42,68 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build unsigned release candidate, run unit tests, and lint
+      - name: Validate release build, unit tests, and lint without signing secrets
+        run: gradle assembleRelease testDebugUnitTest lintDebug -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/35.0.0/aapt2" --stacktrace
+
+  release:
+    if: github.event_name == 'push'
+    name: Verify, sign, and publish APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v6
+
+      - name: Confirm release version and signing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)"
+          if [[ -z "$VERSION_NAME" || "v${VERSION_NAME}" != "${GITHUB_REF_NAME}" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match app version ${VERSION_NAME:-<missing>}."
+            exit 1
+          fi
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "Missing required GitHub Actions secret: ${name}"
+              exit 1
+            fi
+          done
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
+
+      - name: Prepare private signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/nekos-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "ANDROID_KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK, run unit tests, and lint
         run: gradle assembleRelease testDebugUnitTest lintDebug -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/35.0.0/aapt2" --stacktrace
 
       - name: Enable KVM for Android emulator
@@ -55,20 +122,53 @@ jobs:
           disable-animations: true
           script: gradle connectedDebugAndroidTest -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/35.0.0/aapt2" --stacktrace
 
-      - name: Upload internal release candidate APK
-        if: success()
-        uses: actions/upload-artifact@v6
-        with:
-          name: nekos-release-candidate-unsigned
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
-          if-no-files-found: error
-          retention-days: 7
+      - name: Verify APK signature and v0.7.1 signing certificate continuity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          LEGACY_APK="$RUNNER_TEMP/nekos-v0.7.1.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -s "$APK"
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://github.com/MazBayID/NekOS/releases/download/v0.7.1/app-release.apk" \
+            --output "$LEGACY_APK"
+          "$APKSIGNER" verify --verbose --print-certs "$LEGACY_APK" > "$RUNNER_TEMP/legacy-cert.txt"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/current-cert.txt"
+          LEGACY_CERT="$(sed -n 's/.*certificate SHA-256 digest: *//p' "$RUNNER_TEMP/legacy-cert.txt" | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          CURRENT_CERT="$(sed -n 's/.*certificate SHA-256 digest: *//p' "$RUNNER_TEMP/current-cert.txt" | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          if [[ -z "$LEGACY_CERT" || -z "$CURRENT_CERT" ]]; then
+            echo "Could not extract the signing certificate SHA-256 digest."
+            exit 1
+          fi
+          echo "v0.7.1 certificate SHA-256: $LEGACY_CERT"
+          echo "Current certificate SHA-256: $CURRENT_CERT"
+          if [[ "$LEGACY_CERT" != "$CURRENT_CERT" ]]; then
+            echo "Signing certificate mismatch: this APK cannot upgrade v0.7.1 in place."
+            exit 1
+          fi
+          echo "Signing certificate continuity verified."
+          sha256sum "$APK" | tee app-release.sha256
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          NOTES="docs/releases/${GITHUB_REF_NAME}.md"
+          if [[ -f "$NOTES" ]]; then
+            gh release create "$GITHUB_REF_NAME" "$APK" app-release.sha256 --title "NekOS ${GITHUB_REF_NAME#v}" --notes-file "$NOTES"
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK" app-release.sha256 --title "NekOS ${GITHUB_REF_NAME#v}" --generate-notes
+          fi
 
       - name: Upload reports on failure
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: nekos-release-candidate-reports
+          name: nekos-release-reports
           path: |
             **/build/reports/
             **/build/test-results/
