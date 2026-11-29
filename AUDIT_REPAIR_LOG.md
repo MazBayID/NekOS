@@ -85,17 +85,19 @@ One repair at a time: inspect current source -> make the smallest targeted chang
 6. **No source-level defect found — Existing bounded caches and decode paths.** App icon RAM cache is catalog-sized and capped at 24 MiB; icon disk cache is capped at 32 MiB; Tag/UI artwork caches are bounded; wallpapers are sampled to at most 2048 px and cleared on trim. Preserve these limits pending runtime profiling.
 
 ### Repair order
-- [x] P1: Add shared artwork memory invalidation on trim/resume; applied to app-independent artwork states, Store previews, and skin badges; focused lifecycle test added (CI pending).
-- [x] P1: Harden Official Store preview fetching/decoding with trusted HTTPS bucket validation, a 2 MiB byte cap, source dimension checks, 256 px sampling, 8-second timeouts, cancellation/disconnect handling, two-request concurrency, and viewport-only loading (CI pending).
-- [x] P2: Move installed-skin inventory refreshes and badge decoding to IO; replace per-badge full-directory scans with safe direct directory lookup; load the Tag icon catalog on IO (CI pending).
-- [x] P2: Parse the app icon map once and reuse its default-glyph metadata (CI pending).
+- [x] P1: Add shared artwork memory invalidation on trim/resume; applied to app-independent artwork states, Store previews, and skin badges; focused lifecycle test added (CI run #1409 passed).
+- [x] P1: Harden Official Store preview fetching/decoding with trusted HTTPS bucket validation, a 2 MiB byte cap, source dimension checks, 256 px sampling, 8-second timeouts, cancellation/disconnect handling, two-request concurrency, and viewport-only loading (CI run #1409 passed).
+- [x] P2: Move installed-skin inventory refreshes and badge decoding to IO; replace per-badge full-directory scans with safe direct directory lookup; load the Tag icon catalog on IO (CI run #1409 passed).
+- [x] P2: Parse the app icon map once and reuse its default-glyph metadata (CI run #1409 passed).
 - [x] P3: No blind cache-budget or lock changes; defer aggregate cache/lock tuning until physical-device profiling provides evidence.
-- [ ] Final: Run unit tests, lint, debug/release builds, and emulator UI tests; compare release APK size to the 6,048,822-byte baseline. Physical-device memory/scroll/startup profiling remains a separate validation item.
+- [x] Final automated verification: CI run #1409 passed unit tests, lint, Debug/Release APK builds, and Compose UI tests on an API 35 emulator.
+- [x] Final APK comparison: extracted `app-release-unsigned.apk` is 6,048,822 bytes, exactly matching the baseline (0-byte / 0% change). The GitHub Actions artifact ZIP itself is 5,646,058 bytes; this compressed archive size is not the APK size.
 
 ### Implementation status
 - Changes are isolated in draft PR #116: https://github.com/MazBayID/NekOS/pull/116.
-- Current automated verification is pending for the latest branch head. The previous CI run on baseline commit #1398 remains green.
-- The P1/P2 implementation checklist above is complete; final verification and any CI corrections remain open.
+- Latest branch head `d466e44464622892055fd97f9bab4dee90e53d82` passed CI run #1409: build, unit tests, lint, and emulator UI tests all succeeded.
+- Release APK size is unchanged from baseline: 6,048,822 bytes.
+- PR #116 remains open and draft; no changes were merged into `main`.
 
 ### Audit limitation
-This is a source and build-artifact audit. No physical Android device or Android Studio memory profiler is attached to this session, so peak PSS/RSS, frame timing, cold-start duration, and real-device low-memory behavior have not been measured.
+This is a source, automated-test, emulator, and build-artifact audit. No physical Android device or Android Studio memory profiler is attached to this session, so peak PSS/RSS, frame timing, cold-start duration, and real-device low-memory behavior have not been measured. No runtime memory/CPU improvement is claimed without those measurements.
