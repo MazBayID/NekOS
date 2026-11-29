@@ -69,7 +69,7 @@ begin
 
   update private.skin_orders
   set status = 'refunded'
-  where id = v_order.id and status in ('paid','refunded');
+  where id = v_order.id and status in ('pending','paid','refunded');
 
   update private.skin_payments
   set status = 'refunded',
