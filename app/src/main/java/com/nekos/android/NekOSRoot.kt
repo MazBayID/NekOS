@@ -738,11 +738,17 @@ internal fun NekOSRoot(
             }
         }
 
-        BackHandler(enabled = showSettings || actionMenuApp != null || drawerVisible) {
+        // NekOS is a launcher: Back at the root Home screen must not fall
+        // through to Android and move the launcher task into the background.
+        // Keep this handler enabled at the root and consume Back as a no-op
+        // when there is no in-launcher layer left to close.
+        BackHandler(enabled = true) {
             when {
                 showSettings -> showSettings = false
                 actionMenuApp != null -> actionMenuApp = null
-                else -> closeDrawer()
+                drawerVisible -> closeDrawer()
+                actionMenuPreviewApp != null -> clearActionMenuPreview()
+                else -> Unit
             }
         }
 
