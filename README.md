@@ -74,12 +74,12 @@ NekOS is not intended to become a feature-heavy launcher. It deliberately avoids
 ## Project status
 
 - **Source version:** 1.0.1 (versionCode 6)
-- **Latest published APK:** 1.0.0 (versionCode 5)
+- **Latest published APK:** 1.0.1 (versionCode 6)
 - **Application ID:** `com.nekos.android`
 - **Platform:** Android 8.0 (API 26) and newer
 - **Target SDK:** 35
 - **Status:** in active development; not yet a stable production release
-- **Latest release notes:** [NekOS 1.0.1 source release notes](docs/releases/v1.0.1.md) · [Previous published release: 1.0.0](docs/releases/v1.0.0.md)
+- **Latest release notes:** [NekOS 1.0.1 release notes](docs/releases/v1.0.1.md) · [Previous published release: 1.0.0](docs/releases/v1.0.0.md)
 
 The feature list describes what is implemented in the source on `main`; it does not mean every interaction has been verified on every Android device. Physical-device checks and stability improvements remain part of development.
 
