@@ -300,12 +300,10 @@ class AppIconBitmapCache(
             }
             // Pruning scans and sorts the cache directory. Batch it rather than
             // repeating that work for every newly generated app icon.
-            if (diskWritesSincePrune.incrementAndGet() >= DISK_PRUNE_INTERVAL) {
-                synchronized(diskWritesSincePrune) {
-                    if (diskWritesSincePrune.get() >= DISK_PRUNE_INTERVAL) {
-                        pruneDiskCache()
-                        diskWritesSincePrune.set(0)
-                    }
+            synchronized(diskPruneLock) {
+                if (diskWritesSincePrune.incrementAndGet() >= DISK_PRUNE_INTERVAL) {
+                    pruneDiskCache()
+                    diskWritesSincePrune.set(0)
                 }
             }
         } catch (_: Exception) {
