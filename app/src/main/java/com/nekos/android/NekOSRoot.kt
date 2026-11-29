@@ -364,7 +364,7 @@ internal fun NekOSRoot(
     }
 
     // Seed the icon cache from persisted Shared UI Color before any icon loads.
-    val iconBitmapCache = remember(context.applicationContext, launcherUiColorArgb) {
+    val iconBitmapCache = remember(context.applicationContext) {
         AppIconBitmapCache(
             context.applicationContext,
             initialTintColorArgb = launcherUiColorArgb
