@@ -57,7 +57,7 @@ class AppIconBitmapCache(
     private val appContext = context.applicationContext
     private val diskDirectory = File(appContext.filesDir, "icon_cache")
     private val iconPackRepository = AppIconPackRepository(appContext)
-    @Volatile private var iconBadgeColorArgb: Int = DEFAULT_LAUNCHER_UI_COLOR.toInt()
+    @Volatile private var iconTintColorArgb: Int = DEFAULT_LAUNCHER_UI_COLOR.toInt()
     private val memoryCache = object : LruCache<String, ImageBitmap>(maxSizeKb) {
         override fun sizeOf(key: String, bitmap: ImageBitmap): Int =
             (bitmap.width * bitmap.height * 4 / 1024).coerceAtLeast(1)
@@ -79,14 +79,14 @@ class AppIconBitmapCache(
 
     /** Adapt persisted legacy favorite keys to the current pack and theme namespace. */
     fun cacheKey(iconCacheKey: String): String =
-        "${iconCacheKey}::nekos-icon-pack-v2-white-no-frame::${Integer.toHexString(iconBadgeColorArgb)}"
+        "${iconCacheKey}::nekos-icon-pack-v2-shared-ui-tint::${Integer.toHexString(iconTintColorArgb)}"
 
-    /** Update the shared icon badge color without allowing old-color bitmaps to reappear. */
+    /** Update the shared app-icon tint color without allowing old-color bitmaps to reappear. */
     @Synchronized
-    fun setIconBadgeColor(colorArgb: Long) {
+    fun setIconTintColor(colorArgb: Long) {
         val nextColor = normalizeLauncherUiColor(colorArgb).toInt()
-        if (nextColor == iconBadgeColorArgb) return
-        iconBadgeColorArgb = nextColor
+        if (nextColor == iconTintColorArgb) return
+        iconTintColorArgb = nextColor
         memoryCache.evictAll()
         generation++
     }
@@ -209,7 +209,7 @@ class AppIconBitmapCache(
 
         if (packIcon != null) {
             return try {
-                renderMonochromeIcon(packIcon.bitmap)
+                renderMonochromeIcon(packIcon.bitmap, iconTintColorArgb)
             } finally {
                 packIcon.bitmap.recycle()
             }
@@ -222,13 +222,13 @@ class AppIconBitmapCache(
         }
     }
 
-    private fun renderMonochromeIcon(source: Bitmap): Bitmap {
+    private fun renderMonochromeIcon(source: Bitmap, tintColorArgb: Int): Bitmap {
         // Render every bundled icon-pack asset as a white alpha mask. The
         // transparent canvas keeps the icon frameless and consistent whether
         // the source is a full app artwork or a catalog glyph.
         val output = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+            colorFilter = PorterDuffColorFilter(tintColorArgb, PorterDuff.Mode.SRC_IN)
         }
         Canvas(output).drawBitmap(source, null, RectF(4f, 4f, 92f, 92f), paint)
         return output

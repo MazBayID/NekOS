@@ -359,7 +359,7 @@ internal fun NekOSRoot(
         )
     }
     SideEffect {
-        iconBitmapCache.setIconBadgeColor(launcherUiColorArgb)
+        iconBitmapCache.setIconTintColor(launcherUiColorArgb)
     }
     var backgroundPreset by remember {
         mutableStateOf(
