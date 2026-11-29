@@ -43,11 +43,13 @@ create table private.skin_entitlements (
 
 insert into private.skin_orders(id,device_id,skin_id,amount,currency,status) values
 ('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',100,'IDR','paid'),
-('00000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',9.99,'USD','paid');
+('00000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',9.99,'USD','paid'),
+('00000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002',19.99,'USD','pending');
 
 insert into private.skin_payments(id,order_id,provider,provider_order_id,provider_payment_id,status) values
 ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','midtrans','MT-ORDER-1','MT-TX-1','completed'),
-('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002','paypal','PP-ORDER-2','PP-CAPTURE-2','completed');
+('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002','paypal','PP-ORDER-2','PP-CAPTURE-2','completed'),
+('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000003','paypal','PP-ORDER-3',null,'pending');
 
 insert into private.skin_entitlements(device_id,skin_id,order_id,status) values
 ('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','active');
@@ -98,6 +100,18 @@ begin
   ) then raise exception 'valid PayPal chargeback was not accepted'; end if;
   if (select status from private.skin_entitlements where order_id='00000000-0000-0000-0000-000000000002') <> 'revoked' then
     raise exception 'PayPal chargeback did not revoke entitlement';
+  end if;
+
+  -- A reversal may arrive before the payment-success webhook. It must make the
+  -- pending order terminal and bind the provider payment ID so a late success
+  -- notification cannot subsequently grant the skin.
+  if not public.skin_revoke_entitlement(
+    'paypal','PP-ORDER-3','PP-CAPTURE-3','chargeback',19.99,'USD','{"event":"reversed_before_success"}'::jsonb
+  ) then raise exception 'reversal before local success persistence was rejected'; end if;
+  if (select status from private.skin_orders where id='00000000-0000-0000-0000-000000000003') <> 'refunded'
+     or (select status from private.skin_payments where id='30000000-0000-0000-0000-000000000003') <> 'refunded'
+     or (select provider_payment_id from private.skin_payments where id='30000000-0000-0000-0000-000000000003') <> 'PP-CAPTURE-3' then
+    raise exception 'pending-order reversal did not block later payment fulfillment';
   end if;
 
   if has_function_privilege('anon','public.skin_revoke_entitlement(text,text,text,text,numeric,text,jsonb)','EXECUTE')
