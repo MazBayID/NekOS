@@ -28,7 +28,7 @@ To verify the downloaded APK, compare its SHA-256 digest with the value in the c
 
 ## Screenshots
 
-The screenshots below show the NekOS 1.0.0 interface. They are retained as historical product screenshots; the current release is NekOS 1.0.1.
+The screenshots below show the NekOS 1.0.0 interface. They are retained as historical product screenshots; the current release is NekOS 1.0.1 (because v1.0.1 only updates the back button on the home page, so the appearance of v1.0.0 and v1.0.1 is no different).
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/MazBayID/NekOS/main/user_screenshot/v1.0.0/ss1.webp" alt="NekOS 1.0.0 Home screen with visible Tags" width="32%">
