@@ -149,8 +149,16 @@ private fun OfficialStoreActionButton(
 @Composable
 private fun OfficialStorePreview(url: String) {
     val ocean = Color(0xFF114B56)
-    val imageState = remember(url) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    LaunchedEffect(url) {
+    val memoryGeneration = LauncherArtworkMemoryState.generation
+    val memoryEnabled = LauncherArtworkMemoryState.isEnabled
+    val imageState = remember(url, memoryGeneration) {
+        mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    }
+    LaunchedEffect(url, memoryGeneration, memoryEnabled) {
+        if (!memoryEnabled) {
+            imageState.value = null
+            return@LaunchedEffect
+        }
         imageState.value = withContext(Dispatchers.IO) {
             runCatching {
                 URL(url).openStream().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
@@ -671,6 +679,8 @@ internal fun NekOSSettingsDialog(
                     SettingsPage.SKINS -> {
                         val context = LocalContext.current
                         val sharedUiTint = Color(launcherUiColor)
+                        val artworkMemoryGeneration = LauncherArtworkMemoryState.generation
+                        val artworkMemoryEnabled = LauncherArtworkMemoryState.isEnabled
                         SettingsSectionTitle("INSTALLED SKINS")
                         installedSkins.chunked(2).forEach { rowSkins ->
                             Row(
@@ -679,8 +689,12 @@ internal fun NekOSSettingsDialog(
                             ) {
                                 rowSkins.forEach { skin ->
                                     val selected = skin.id == activeSkinId
-                                    val skinBadgeIcon = remember(context, skin.id) {
-                                        if (skin.isBuiltIn) {
+                                    val skinBadgeIcon = remember(
+                                        context, skin.id, artworkMemoryGeneration, artworkMemoryEnabled
+                                    ) {
+                                        if (!artworkMemoryEnabled) {
+                                            null
+                                        } else if (skin.isBuiltIn) {
                                             runCatching {
                                                 context.assets.open("skins/default/components/tag_badge/badge_cat.webp").use {
                                                     BitmapFactory.decodeStream(it)?.asImageBitmap()
