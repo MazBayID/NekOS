@@ -7,6 +7,13 @@ on:
   pull_request:
     paths:
       - ".github/workflows/release.yml"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Version tag to validate (must match app/build.gradle.kts versionName)"
+        required: true
+        type: string
+        default: "v1.0.0"
 
 permissions:
   contents: write
@@ -46,8 +53,8 @@ jobs:
         run: gradle assembleRelease testDebugUnitTest lintDebug -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/35.0.0/aapt2" --stacktrace
 
   release:
-    if: github.event_name == 'push'
-    name: Verify, sign, and publish APK
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    name: Build, sign, and verify APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -57,7 +64,7 @@ jobs:
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
     steps:
-      - name: Checkout tagged source
+      - name: Checkout selected source
         uses: actions/checkout@v6
 
       - name: Confirm release version and signing secrets
@@ -65,8 +72,13 @@ jobs:
         run: |
           set -euo pipefail
           VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)"
-          if [[ -z "$VERSION_NAME" || "v${VERSION_NAME}" != "${GITHUB_REF_NAME}" ]]; then
-            echo "Tag ${GITHUB_REF_NAME} does not match app version ${VERSION_NAME:-<missing>}."
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            EXPECTED_TAG="$GITHUB_REF_NAME"
+          else
+            EXPECTED_TAG="${{ inputs.release_tag }}"
+          fi
+          if [[ -z "$VERSION_NAME" || "v${VERSION_NAME}" != "$EXPECTED_TAG" ]]; then
+            echo "Requested tag $EXPECTED_TAG does not match app version ${VERSION_NAME:-<missing>}."
             exit 1
           fi
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
@@ -75,6 +87,7 @@ jobs:
               exit 1
             fi
           done
+          echo "RELEASE_TAG=$EXPECTED_TAG" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -150,7 +163,19 @@ jobs:
           echo "Signing certificate continuity verified."
           sha256sum "$APK" | tee app-release.sha256
 
+      - name: Upload signed APK test artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v6
+        with:
+          name: nekos-signed-release-${{ inputs.release_tag }}
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app-release.sha256
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publish GitHub Release
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
