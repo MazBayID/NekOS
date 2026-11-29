@@ -15,6 +15,7 @@ A feature is marked **implemented** only when matching source code exists. This 
 - App launch uses `LauncherApps`; App info and uninstall are handed to Android system screens.
 - The app list refreshes automatically on package added, removed, changed, and available/unavailable events, plus profile changes. Bursts of events are coalesced into one refresh. On resume the list is re-checked; it is kept as-is (so decoded icons are reused and Favorite icons do not re-animate) when nothing changed, and fully reloaded after a pending package event or an absence longer than 30 seconds.
 - Pressing Home while NekOS is open closes the drawer, Settings, and app/tag menus and returns to a clean Home. An in-progress tag edit is kept. The Activity uses `singleTask` so Home always returns to the same instance.
+- Back closes Settings, the app action menu, or the App Drawer in that order. At the clean launcher root, Back is consumed without leaving Home or sending the launcher task to the background. Dialogs retain their own Back/dismiss behavior.
 - Stale favorite and tag references are cleaned up after a refresh. References belonging to a stopped, locked, or quiet-mode profile are kept intact.
 - Launch failures show a short message (app no longer available, not allowed, or profile unavailable) instead of crashing.
 - The startup splash stays until the first app scan and cleanup finish; there is no fixed delay.
