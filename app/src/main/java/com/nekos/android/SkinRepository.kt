@@ -98,6 +98,13 @@ internal class SkinRepository(context: Context) {
         result
     }
 
+    /** Resolve an installed skin directory without scanning every skin for each badge. */
+    @Synchronized
+    fun installedSkinDirectory(id: String): File? = synchronized(SkinDirectoryLock.monitor) {
+        val directory = findInstalledSkinDirectory(id)?.canonicalFile ?: return@synchronized null
+        if (directory.parentFile != skinsDirectory.canonicalFile) null else directory
+    }
+
     @Synchronized
     fun activeSkinId(): String = synchronized(SkinDirectoryLock.monitor) {
         val requested = preferences.getString(ACTIVE_SKIN_KEY, DEFAULT_SKIN_ID) ?: DEFAULT_SKIN_ID
