@@ -2,10 +2,11 @@
 
 Untuk pengembang NekOS. Tujuan: mengubah launcher dari **aset lama yang dipanggang** menjadi launcher **reskinable**, yang memuat skin dari file `.zip`.
 
-> **Status & batas dokumen ini**
-> - Kode NekOS **tidak ada** di kit. Nama kelas/path (`IconCatalogRepository`, `HomeComponents.kt`, `tag_frame_spec.json`, `res/drawable-nodpi/…`) diambil dari catatan di dokumen lama, **belum dicocokkan dengan kode**. Cocokkan dulu sebelum mengubah.
-> - Semua kode Kotlin di bawah adalah **draf arah**, belum dikompilasi atau dijalankan. Perlakukan sebagai titik awal.
-> - Kontrak aset: `03_REFERENSI_ASET.md`. Bagian yang belum terverifikasi: §12 di dokumen itu dan §6 di bawah.
+> **Status implementasi (diperbarui 2026-11-29)**
+> - Fitur skin ZIP bukan lagi rencana: installer dan repository sudah ada di aplikasi pada `app/src/main/java/com/nekos/android/SkinInstaller.kt` dan `SkinRepository.kt`.
+> - Launcher sudah mendukung impor ZIP, validasi sebelum ekstraksi/finalisasi, aktivasi skin, penghapusan skin pengguna, dan fallback aset per file ke skin bawaan. Lihat kode aktual dan `docs/FEATURE_INVENTORY.md` sebagai sumber status yang otoritatif.
+> - Diagram dan contoh kode di bawah adalah rancangan historis untuk menjelaskan alasan arsitektur; jangan salin sebagai implementasi saat ini tanpa membandingkan dengan source Kotlin terbaru.
+> - Kontrak aset tetap dirujuk dari `03_REFERENSI_ASET.md`; daftar keputusan yang belum terverifikasi di §12 tetap terbuka hanya untuk hal yang memang belum dapat dibuktikan dari kit.
 
 ---
 
@@ -40,9 +41,9 @@ Kenapa aset di `assets/` dan bukan `res/`: nama seperti `topframe_spritesheet@4x
 
 ---
 
-## 2. Rencana kerja bertahap
+## 2. Riwayat rencana implementasi
 
-Tiap fase bisa dirilis sendiri dan tidak merusak fase sebelumnya. **Mulai dari Fase 0–1**: itu sesuai targetmu (aset yang tepat dulu), dan tidak butuh fitur skin sama sekali.
+Fase-fase berikut adalah catatan rencana historis, bukan daftar pekerjaan yang masih harus dilakukan. Implementasi ZIP skin telah masuk ke aplikasi. Untuk perubahan lanjutan, mulai dari source Kotlin terbaru dan tes yang ada; jangan menganggap checklist lama sebagai status rilis.
 
 ### Fase 0 — Siapkan aset (tanpa mengubah perilaku)
 
