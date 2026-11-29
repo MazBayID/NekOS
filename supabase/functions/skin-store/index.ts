@@ -53,8 +53,8 @@ function requestIp(req:Request) {
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     "unknown";
 }
-async function rateLimit(req:Request,route:string,key:string,windowSeconds:number,maxRequests:number,origin:string) {
-  const keyHash=await rateLimitHash(key,requestIp(req));
+async function rateLimit(req:Request,route:string,identityKind:string,identityValue:string,windowSeconds:number,maxRequests:number,origin:string) {
+  const keyHash=await rateLimitHash(identityKind,identityValue);
   const allowed=await rpc("skin_store_rate_limit",{
     p_route:route,p_key_hash:keyHash,p_window_seconds:windowSeconds,p_max_requests:maxRequests
   });
@@ -868,7 +868,7 @@ Deno.serve(async(req:Request)=>{
     if(path==="webhook"&&req.method==="POST")return await handleWebhook(req);
     if(path==="paypal-webhook"&&req.method==="POST")return await handlePayPalWebhook(req);
     if(req.method==="GET") {
-      const limited=await rateLimit(req,"public_catalog","ip",60,30,origin);
+      const limited=await rateLimit(req,"public_catalog","ip",requestIp(req),60,30,origin);
       if(limited)return limited;
       return json({skins:await catalog(origin)},200,origin);
     }
@@ -876,10 +876,10 @@ Deno.serve(async(req:Request)=>{
     const body=await req.json();
     const deviceHash=await hmacDevice(String(body.android_id??""));
     const appVersion=String(body.app_version??"").slice(0,32)||null;
-    const ipLimited=await rateLimit(req,"ip_global","ip",60,120,origin);
+    const ipLimited=await rateLimit(req,"ip_global","ip",requestIp(req),60,120,origin);
     if(ipLimited)return ipLimited;
     const policy=DEVICE_RATE_LIMITS[path]??[60,60];
-    const deviceLimited=await rateLimit(req,path in DEVICE_RATE_LIMITS?path:"catalog","device",policy[0],policy[1],origin);
+    const deviceLimited=await rateLimit(req,path in DEVICE_RATE_LIMITS?path:"catalog","device",deviceHash,policy[0],policy[1],origin);
     if(deviceLimited)return deviceLimited;
     if(path==="catalog")return json({skins:await catalog(origin,deviceHash,appVersion)},200,origin);
     if(path==="cancel")return await handleCancel(body,deviceHash,origin);
