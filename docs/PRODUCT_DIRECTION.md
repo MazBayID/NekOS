@@ -53,7 +53,7 @@ This document is the product intent. For what is actually implemented, see `FEAT
 
 ## 6. Icon policy
 
-- The bundled skin in `app/src/main/assets/skins/default/` is the runtime source for tag glyphs, UI glyphs, badge, TopFrame, TagFrame, and optional motifs.
+- The bundled skin in `app/src/main/assets/skins/default/` is the runtime source for tag glyphs, UI glyphs, badge, TopFrame, TagFrame, and optional motifs. Users can import data-only skin ZIP packages, switch among installed skins, and remove user-installed skins; the bundled default skin remains protected.
 - Skin images are white alpha masks; runtime applies the semantic tint with `SRC_IN`.
 - Catalog JSON is the source of truth for asset names and metadata; Markdown indexes are human-readable references.
 - User skins are data-only ZIP packages. They may override assets, never code, navigation, gestures, permissions, or launcher behavior.
@@ -93,12 +93,12 @@ Also deferred: AI tagging, alphabet or color search, and advanced gesture custom
 
 ## 10. Development priorities
 
-NekOS 1.0.0 is the current released visual baseline. Do not describe the 1.0.0 reskin as an unfinished migration. Future work should remain focused on everyday reliability:
+NekOS 1.0.1 is the current released baseline; it is a maintenance update over the 1.0.0 visual baseline. Do not describe the 1.0.0 reskin as an unfinished migration. Future work should remain focused on everyday reliability:
 
-1. Decide whether user-installable skin packages and skin selection are worth implementing; they are a future capability, not a shipped 1.0.0 feature.
+1. Verify skin import, activation, fallback, and deletion on physical devices and across supported Android versions.
 2. Verify bundled skin assets and renderer geometry on physical devices.
 3. Keep app refresh, search, gestures, and drag-and-drop stable across supported Android versions.
-4. Preserve tag data during upgrades and any future skin changes.
+4. Preserve tag data during upgrades and skin changes.
 5. Keep wallpapers and native Android app icons independent from skins.
 6. Document the existing Android backup behavior or make an explicit product decision about it.
 
