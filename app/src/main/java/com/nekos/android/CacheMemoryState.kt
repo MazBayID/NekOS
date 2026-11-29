@@ -1,6 +1,10 @@
 package com.nekos.android
 
 import android.content.ComponentCallbacks2
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /**
  * Android 13 and lower may still report this legacy level (15).
@@ -67,5 +71,31 @@ internal class CacheMemoryState {
                 action()
             }
         }
+    }
+}
+
+
+/**
+ * Invalidates bitmap references retained by Compose when Android asks the
+ * launcher to release artwork memory. Loading stays disabled until resume so
+ * recomposition while the app is backgrounded cannot immediately refill caches.
+ */
+internal object LauncherArtworkMemoryState {
+    var generation by mutableIntStateOf(0)
+        private set
+
+    var isEnabled by mutableStateOf(true)
+        private set
+
+    fun trim() {
+        if (!isEnabled) return
+        isEnabled = false
+        generation++
+    }
+
+    fun resume() {
+        if (isEnabled) return
+        isEnabled = true
+        generation++
     }
 }
