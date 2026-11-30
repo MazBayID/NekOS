@@ -272,7 +272,7 @@ async function dokuSignature(target: string, requestId: string, timestamp: strin
 }
 async function dokuRequest(target: string, body: Record<string, unknown>, requestId = crypto.randomUUID()) {
   assertPaymentConfig("doku");
-  const requestId = crypto.randomUUID();
+
   const timestamp = dokuRequestTimestamp();
   const rawBody = JSON.stringify(body);
   const digest = await dokuDigest(rawBody);
