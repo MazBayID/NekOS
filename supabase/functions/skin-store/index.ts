@@ -99,7 +99,11 @@ function assertPaymentConfig(provider = "midtrans") {
     }
     return;
   }
-  if (provider === "doku") {\n    if (!DOKU_CLIENT_ID || !DOKU_SECRET_KEY || !["sandbox","production"].includes(DOKU_ENV)) throw new Error("doku_not_configured");\n    return;\n  }\n  if (provider === "paypal") {
+  if (provider === "doku") {
+    if (!DOKU_CLIENT_ID || !DOKU_SECRET_KEY || !["sandbox","production"].includes(DOKU_ENV)) throw new Error("doku_not_configured");
+    return;
+  }
+  if (provider === "paypal") {
     if (!PAYPAL_CLIENT_ID || !PAYPAL_CLIENT_SECRET || !["sandbox","live"].includes(PAYPAL_MODE)) {
       throw new Error("paypal_not_configured");
     }
