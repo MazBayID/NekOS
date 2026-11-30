@@ -296,11 +296,13 @@ async function createDokuPayment(order: Record<string, unknown>, orderId: string
   const amount=Number(order.amount);
   if(!Number.isSafeInteger(amount)||amount<1||String(order.currency).toUpperCase()!=="IDR") throw new Error("invalid_doku_order_amount");
   assertPaymentConfig("doku");
-  await rpc("skin_attach_payment",{p_order_id:orderId,p_provider_order_id:orderId,p_checkout_url:null,p_provider:"doku"});
+  // DOKU Checkout credit-card channels may restrict invoice numbers to 30 characters.
+  const invoiceNumber="NK"+orderId.replaceAll("-","").slice(0,26);
+  await rpc("skin_attach_payment",{p_order_id:orderId,p_provider_order_id:invoiceNumber,p_checkout_url:null,p_provider:"doku"});
   const target="/checkout/v1/payment";
   const response=await dokuRequest(target,{
     order:{
-      amount,invoice_number:orderId,currency:"IDR",
+      amount,invoice_number:invoiceNumber,currency:"IDR",
       callback_url:"https://mazbayid.github.io/skin-payment-return/",
       callback_url_cancel:"https://mazbayid.github.io/skin-payment-return/?cancel=1",
       callback_url_result:"https://mazbayid.github.io/skin-payment-return/",
@@ -315,8 +317,8 @@ async function createDokuPayment(order: Record<string, unknown>, orderId: string
   const allowedHosts=DOKU_ENV==="production"?["jokul.doku.com"]:["sandbox.doku.com"];
   if(url.protocol!=="https:"||!allowedHosts.includes(url.hostname)||url.username||url.password)
     throw new Error("invalid_doku_checkout_url");
-  await rpc("skin_attach_payment",{p_order_id:orderId,p_provider_order_id:orderId,p_checkout_url:checkoutUrl,p_provider:"doku"});
-  return {checkout_url:checkoutUrl,order_id:orderId,provider:"doku",provider_order_id:orderId};
+  await rpc("skin_attach_payment",{p_order_id:orderId,p_provider_order_id:invoiceNumber,p_checkout_url:checkoutUrl,p_provider:"doku"});
+  return {checkout_url:checkoutUrl,order_id:orderId,provider:"doku",provider_order_id:invoiceNumber};
 }
 async function handleDokuWebhook(req: Request) {
   assertPaymentConfig("doku");
