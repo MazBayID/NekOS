@@ -260,8 +260,8 @@ async function dokuDigest(body: string) {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)));
   return btoa(String.fromCharCode(...bytes));
 }
-async function dokuSignature(target: string, requestId: string, timestamp: string, digest: string) {
-  const canonical = `Client-Id:${DOKU_CLIENT_ID}\\nRequest-Id:${requestId}\\nRequest-Timestamp:${timestamp}\\nRequest-Target:${target}\\nDigest:${digest}`;
+async function dokuSignature(target: string, requestId: string, timestamp: string, digest?: string) {
+  const canonical = `Client-Id:${DOKU_CLIENT_ID}\nRequest-Id:${requestId}\nRequest-Timestamp:${timestamp}\nRequest-Target:${target}${digest ? "\nDigest:" + digest : ""}`;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(DOKU_SECRET_KEY), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(canonical)));
   return "HMACSHA256=" + btoa(String.fromCharCode(...signature));
