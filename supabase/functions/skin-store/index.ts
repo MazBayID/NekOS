@@ -317,7 +317,7 @@ async function createDokuPayment(order: Record<string, unknown>, orderId: string
     },
     payment:{payment_due_date:15},
     customer:{name:"NekOS Customer"}
-  },orderId+"-doku-checkout");
+  },crypto.randomUUID());
   const checkoutUrl=String(response.response.payment.url??"");
   let url:URL;
   try { url=new URL(checkoutUrl); } catch {
