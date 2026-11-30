@@ -11,6 +11,10 @@ const MIDTRANS_KEY = MIDTRANS_ENV === "sandbox"
 const MIDTRANS_SIGNATURE_SECRET = MIDTRANS_ENV === "sandbox"
   ? Deno.env.get("MIDTRANS_SANDBOX_SIGNATURE_SECRET") ?? ""
   : Deno.env.get("MIDTRANS_SIGNATURE_SECRET") ?? "";
+const DOKU_ENV = (Deno.env.get("DOKU_ENVIRONMENT") ?? "sandbox").trim().toLowerCase();
+const DOKU_CLIENT_ID = Deno.env.get("DOKU_CLIENT_ID") ?? "";
+const DOKU_SECRET_KEY = Deno.env.get("DOKU_SECRET_KEY") ?? "";
+const DOKU_BASE = DOKU_ENV === "production" ? "https://api.doku.com" : "https://api-sandbox.doku.com";
 const PAYPAL_MODE = (Deno.env.get("PAYPAL_MODE") ?? "sandbox").trim().toLowerCase();
 const PAYPAL_CLIENT_ID = Deno.env.get("PAYPAL_CLIENT_ID") ?? "";
 const PAYPAL_CLIENT_SECRET = Deno.env.get("PAYPAL_CLIENT_SECRET") ?? "";
@@ -95,7 +99,7 @@ function assertPaymentConfig(provider = "midtrans") {
     }
     return;
   }
-  if (provider === "paypal") {
+  if (provider === "doku") {\n    if (!DOKU_CLIENT_ID || !DOKU_SECRET_KEY || !["sandbox","production"].includes(DOKU_ENV)) throw new Error("doku_not_configured");\n    return;\n  }\n  if (provider === "paypal") {
     if (!PAYPAL_CLIENT_ID || !PAYPAL_CLIENT_SECRET || !["sandbox","live"].includes(PAYPAL_MODE)) {
       throw new Error("paypal_not_configured");
     }
@@ -248,7 +252,114 @@ async function createPayment(
 }
 
 
-async function paypalAccessToken() {
+
+function dokuRequestTimestamp(date = new Date()) {
+  return date.toISOString().replace(/\\.\\d{3}Z$/, "Z");
+}
+async function dokuDigest(body: string) {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)));
+  return btoa(String.fromCharCode(...bytes));
+}
+async function dokuSignature(target: string, requestId: string, timestamp: string, digest: string) {
+  const canonical = `Client-Id:${DOKU_CLIENT_ID}\\nRequest-Id:${requestId}\\nRequest-Timestamp:${timestamp}\\nRequest-Target:${target}\\nDigest:${digest}`;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(DOKU_SECRET_KEY), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(canonical)));
+  return "HMACSHA256=" + btoa(String.fromCharCode(...signature));
+}
+async function dokuRequest(target: string, body: Record<string, unknown>) {
+  assertPaymentConfig("doku");
+  const requestId = crypto.randomUUID();
+  const timestamp = dokuRequestTimestamp();
+  const rawBody = JSON.stringify(body);
+  const digest = await dokuDigest(rawBody);
+  const signature = await dokuSignature(target, requestId, timestamp, digest);
+  const response = await fetch(DOKU_BASE + target, {
+    method:"POST",
+    headers:{
+      "Client-Id":DOKU_CLIENT_ID,"Request-Id":requestId,"Request-Timestamp":timestamp,
+      "Signature":signature,"Digest":digest,"Content-Type":"application/json","Accept":"application/json"
+    },
+    body:rawBody
+  });
+  const data = await response.json().catch(()=>({}));
+  if(!response.ok || !String(data.message?.[0]??"").toUpperCase().includes("SUCCESS") || !data.response?.payment?.url) {
+    console.error("skin_store_doku_checkout_failed",JSON.stringify({http_status:response.status,request_id:requestId}));
+    throw new Error("doku_checkout_creation_failed");
+  }
+  return data as Record<string, any>;
+}
+async function createDokuPayment(order: Record<string, unknown>, orderId: string, skin: Record<string, unknown>) {
+  const amount=Number(order.amount);
+  if(!Number.isSafeInteger(amount)||amount<1||String(order.currency).toUpperCase()!=="IDR") throw new Error("invalid_doku_order_amount");
+  assertPaymentConfig("doku");
+  await rpc("skin_attach_payment",{p_order_id:orderId,p_provider_order_id:orderId,p_checkout_url:null,p_provider:"doku"});
+  const target="/checkout/v1/payment";
+  const response=await dokuRequest(target,{
+    order:{
+      amount,invoice_number:orderId,currency:"IDR",
+      callback_url:"https://mazbayid.github.io/skin-payment-return/",
+      callback_url_cancel:"https://mazbayid.github.io/skin-payment-return/?cancel=1",
+      callback_url_result:"https://mazbayid.github.io/skin-payment-return/",
+      language:"ID",auto_redirect:true,disable_retry_payment:false,
+      line_items:[{id:String(skin.id),name:"NekOS Skin: "+String(skin.name).slice(0,80),quantity:1,price:amount}]
+    },
+    payment:{payment_due_date:15},
+    customer:{name:"NekOS Customer"}
+  });
+  const checkoutUrl=String(response.response.payment.url??"");
+  const url=new URL(checkoutUrl);
+  const allowedHosts=DOKU_ENV==="production"?["jokul.doku.com"]:["sandbox.doku.com"];
+  if(url.protocol!=="https:"||!allowedHosts.includes(url.hostname)||url.username||url.password)
+    throw new Error("invalid_doku_checkout_url");
+  await rpc("skin_attach_payment",{p_order_id:orderId,p_provider_order_id:orderId,p_checkout_url:checkoutUrl,p_provider:"doku"});
+  return {checkout_url:checkoutUrl,order_id:orderId,provider:"doku",provider_order_id:orderId};
+}
+async function handleDokuWebhook(req: Request) {
+  assertPaymentConfig("doku");
+  const rawBody=await req.text();
+  const clientId=req.headers.get("Client-Id")??"";
+  const requestId=req.headers.get("Request-Id")??"";
+  const timestamp=req.headers.get("Request-Timestamp")??"";
+  const digest=req.headers.get("Digest")??"";
+  const signature=req.headers.get("Signature")??"";
+  const target=new URL(req.url).pathname;
+  if(clientId!==DOKU_CLIENT_ID||!requestId||!timestamp||!digest||!signature) return fail("invalid_notification",400);
+  const expectedDigest=await dokuDigest(rawBody);
+  if(!constantEqual(digest,expectedDigest))return fail("invalid_digest",401);
+  const expectedSignature=await dokuSignature(target,requestId,timestamp,digest);
+  if(!constantEqual(signature,expectedSignature))return fail("invalid_signature",401);
+  let event:Record<string,any>;
+  try{event=JSON.parse(rawBody);}catch{return fail("invalid_notification",400);}
+  const invoice=String(event.order?.invoice_number??event.invoice_number??"");
+  const status=String(event.transaction?.status??event.status??"").toUpperCase();
+  if(!invoice)return fail("invalid_notification",400);
+  // Verify against the authoritative status API before granting ownership.
+  const statusTarget="/orders/v1/status/"+encodeURIComponent(invoice);
+  const statusRequestId=crypto.randomUUID();
+  const statusTimestamp=dokuRequestTimestamp();
+  const statusSignature=await dokuSignature(statusTarget,statusRequestId,statusTimestamp,"");
+  const verifiedResponse=await fetch(DOKU_BASE+statusTarget,{
+    method:"GET",headers:{"Client-Id":DOKU_CLIENT_ID,"Request-Id":statusRequestId,
+      "Request-Timestamp":statusTimestamp,"Signature":statusSignature,"Accept":"application/json"}
+  });
+  if(!verifiedResponse.ok)return fail("doku_status_verification_failed",503);
+  const verified=await verifiedResponse.json();
+  const remoteInvoice=String(verified.order?.invoice_number??verified.invoice_number??"");
+  const amount=Number(verified.order?.amount??verified.amount);
+  const currency=String(verified.order?.currency??verified.currency??"IDR").toUpperCase();
+  if(remoteInvoice!==invoice||!Number.isSafeInteger(amount)||currency!=="IDR")return fail("doku_transaction_mismatch",400);
+  const remoteStatus=String(verified.transaction?.status??verified.status??status).toUpperCase();
+  if(["SUCCESS","PAID"].includes(remoteStatus)){
+    const granted=await rpc("skin_mark_paid",{p_provider:"doku",p_provider_order_id:invoice,
+      p_provider_payment_id:String(verified.transaction?.transaction_id??verified.transaction_id??invoice),
+      p_payload:{gross_amount:amount,currency,invoice_number:invoice,transaction_status:remoteStatus,verified}});
+    if(!granted)return fail("entitlement_grant_failed",500);
+  } else if(["FAILED","EXPIRED","CANCELLED"].includes(remoteStatus)){
+    await rpc("skin_update_payment_status",{p_provider:"doku",p_provider_order_id:invoice,p_status:remoteStatus.toLowerCase(),p_payload:verified});
+  }
+  return json({success:true});
+}
+\nasync function paypalAccessToken() {
   assertPaymentConfig("paypal");
   const credentials = btoa(PAYPAL_CLIENT_ID + ":" + PAYPAL_CLIENT_SECRET);
   const response = await fetch(PAYPAL_BASE + "/v1/oauth2/token", {
@@ -555,7 +666,7 @@ async function handleCancel(body:Record<string,unknown>, deviceHash:string, orig
     return json({success:true,paid:true,cancelled:false,message:"Pembayaran sudah berhasil. NekOS akan menyelesaikan pemasangan skin."},200,origin);
   }
   const active=status.active_payment??null;
-  if(active && !["midtrans","paypal"].includes(String(active.provider))) {
+  if(active && !["midtrans","paypal","doku"].includes(String(active.provider))) {
     return fail("unsupported_active_payment_provider",409,origin);
   }
   if(active && String(active.provider)==="paypal") {
@@ -871,7 +982,7 @@ Deno.serve(async(req:Request)=>{
   }});
   try {
     if(path==="webhook"&&req.method==="POST")return await handleWebhook(req);
-    if(path==="paypal-webhook"&&req.method==="POST")return await handlePayPalWebhook(req);
+    if(path==="paypal-webhook"&&req.method==="POST")return await handlePayPalWebhook(req);\n    if(path==="doku-webhook"&&req.method==="POST")return await handleDokuWebhook(req);
     if(req.method==="GET") {
       const limited=await rateLimit(req,"public_catalog","ip",requestIp(req),60,30,origin);
       if(limited)return limited;
@@ -899,7 +1010,7 @@ Deno.serve(async(req:Request)=>{
       if(Number(skin.price_amount)===0) return fail("package_not_available",503,origin);
       if(String(skin.currency)!=="IDR"||!Number.isSafeInteger(Number(skin.price_amount)))return fail("unsupported_price_currency",400,origin);
       const provider=String(body.provider??"midtrans").trim().toLowerCase();
-      if(!["midtrans","paypal"].includes(provider))return fail("unsupported_payment_provider",400,origin);
+      if(!["midtrans","paypal","doku"].includes(provider))return fail("unsupported_payment_provider",400,origin);
       if(provider==="paypal") {
         assertPaymentConfig("paypal");
         if(!Number.isFinite(Number(skin.price_usd)) || Number(skin.price_usd)<=0) return fail("paypal_price_not_configured",400,origin);
@@ -1104,7 +1215,7 @@ Deno.serve(async(req:Request)=>{
       message,
       stack: error instanceof Error ? error.stack : undefined
     }));
-    const status=["midtrans_not_configured","paypal_not_configured","paypal_webhook_not_configured","rate_limit_unavailable"].includes(message)?503:
+    const status=["midtrans_not_configured","paypal_not_configured","doku_not_configured","paypal_webhook_not_configured","rate_limit_unavailable"].includes(message)?503:
       message==="already_owned"?409:
       message==="skin_not_found"?404:400;
     return fail(message,status,origin);
