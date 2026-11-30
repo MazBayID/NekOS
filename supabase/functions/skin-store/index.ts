@@ -358,7 +358,7 @@ async function handleDokuWebhook(req: Request) {
       p_provider_payment_id:String(verified.transaction?.transaction_id??verified.transaction_id??invoice),
       p_payload:{gross_amount:amount,currency,invoice_number:invoice,transaction_status:remoteStatus,verified}});
     if(!granted)return fail("entitlement_grant_failed",500);
-  } else if(["FAILED","EXPIRED","CANCELLED"].includes(remoteStatus)){
+  } else if(remoteStatus==="EXPIRED"){
     await rpc("skin_update_payment_status",{p_provider:"doku",p_provider_order_id:invoice,p_status:remoteStatus.toLowerCase(),p_payload:verified});
   }
   return json({success:true});
