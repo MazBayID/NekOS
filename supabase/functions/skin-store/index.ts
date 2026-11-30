@@ -363,7 +363,8 @@ async function handleDokuWebhook(req: Request) {
   }
   return json({success:true});
 }
-\nasync function paypalAccessToken() {
+
+async function paypalAccessToken() {
   assertPaymentConfig("paypal");
   const credentials = btoa(PAYPAL_CLIENT_ID + ":" + PAYPAL_CLIENT_SECRET);
   const response = await fetch(PAYPAL_BASE + "/v1/oauth2/token", {
