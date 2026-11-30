@@ -53,7 +53,6 @@ internal fun isTrustedStoreCheckout(value: String, provider: String): Boolean = 
     val allowedHosts = when (provider.lowercase()) {
         "midtrans" -> setOf("app.midtrans.com", "app.sandbox.midtrans.com")
         "paypal" -> setOf("www.paypal.com", "www.sandbox.paypal.com")
-        "doku" -> setOf("sandbox.doku.com", "jokul.doku.com")
         else -> emptySet()
     }
     uri.scheme?.lowercase() == "https" && host in allowedHosts &&
@@ -101,8 +100,7 @@ internal fun StoreCheckoutDialog(
     var paypalLaunchFailed by remember(checkoutUrl) { mutableStateOf(false) }
     val context = LocalContext.current
     val isPaypal = provider.equals("paypal", ignoreCase = true)
-    val isDoku = provider.equals("doku", ignoreCase = true)
-    val isExternalCheckout = isPaypal || isDoku
+    val isExternalCheckout = isPaypal
     val trustedUrl = remember(checkoutUrl, provider) { isTrustedStoreCheckout(checkoutUrl, provider) }
 
     LaunchedEffect(checkoutUrl, provider, trustedUrl) {
