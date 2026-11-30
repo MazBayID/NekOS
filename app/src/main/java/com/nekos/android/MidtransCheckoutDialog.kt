@@ -53,7 +53,7 @@ internal fun isTrustedStoreCheckout(value: String, provider: String): Boolean = 
     val allowedHosts = when (provider.lowercase()) {
         "midtrans" -> setOf("app.midtrans.com", "app.sandbox.midtrans.com")
         "paypal" -> setOf("www.paypal.com", "www.sandbox.paypal.com")
-        "doku" -> setOf("checkout.doku.com", "sandbox.doku.com", "checkout-sandbox.doku.com")
+        "doku" -> setOf("sandbox.doku.com", "jokul.doku.com")
         else -> emptySet()
     }
     uri.scheme?.lowercase() == "https" && host in allowedHosts &&
