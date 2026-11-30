@@ -287,7 +287,13 @@ async function dokuRequest(target: string, body: Record<string, unknown>, reques
   });
   const data = await response.json().catch(()=>({}));
   if(!response.ok || !String(data.message?.[0]??"").toUpperCase().includes("SUCCESS") || !data.response?.payment?.url) {
-    console.error("skin_store_doku_checkout_failed",JSON.stringify({http_status:response.status,request_id:requestId}));
+    const providerMessage = Array.isArray(data.message) ? data.message.map((item:unknown)=>String(item).slice(0,240)).slice(0,5) : [];
+    const errorInfo = data.error && typeof data.error === "object" ? data.error : {};
+    console.error("skin_store_doku_checkout_failed",JSON.stringify({
+      http_status:response.status,request_id:requestId,provider_message:providerMessage,
+      error_code:String((errorInfo as Record<string,unknown>).code??data.code??"").slice(0,100),
+      response_keys:Object.keys(data.response??{}),payment_keys:Object.keys(data.response?.payment??{})
+    }));
     throw new Error("doku_checkout_creation_failed");
   }
   return data as Record<string, any>;
@@ -313,10 +319,19 @@ async function createDokuPayment(order: Record<string, unknown>, orderId: string
     customer:{name:"NekOS Customer"}
   },orderId+"-doku-checkout");
   const checkoutUrl=String(response.response.payment.url??"");
-  const url=new URL(checkoutUrl);
-  const allowedHosts=DOKU_ENV==="production"?["jokul.doku.com"]:["sandbox.doku.com"];
-  if(url.protocol!=="https:"||!allowedHosts.includes(url.hostname)||url.username||url.password)
+  let url:URL;
+  try { url=new URL(checkoutUrl); } catch {
+    console.error("skin_store_doku_checkout_url_invalid",JSON.stringify({reason:"malformed_url",environment:DOKU_ENV}));
     throw new Error("invalid_doku_checkout_url");
+  }
+  const allowedHosts=DOKU_ENV==="production"?["jokul.doku.com"]:["sandbox.doku.com"];
+  if(url.protocol!=="https:"||!allowedHosts.includes(url.hostname)||url.username||url.password) {
+    console.error("skin_store_doku_checkout_url_invalid",JSON.stringify({
+      reason:"host_or_scheme_rejected",environment:DOKU_ENV,protocol:url.protocol,
+      hostname:url.hostname,has_username:Boolean(url.username),has_password:Boolean(url.password)
+    }));
+    throw new Error("invalid_doku_checkout_url");
+  }
   await rpc("skin_attach_payment",{p_order_id:orderId,p_provider_order_id:invoiceNumber,p_checkout_url:checkoutUrl,p_provider:"doku"});
   return {checkout_url:checkoutUrl,order_id:orderId,provider:"doku",provider_order_id:invoiceNumber};
 }
