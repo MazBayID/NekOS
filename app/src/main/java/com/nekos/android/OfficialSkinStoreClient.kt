@@ -89,7 +89,9 @@ internal object OfficialSkinStoreClient {
             if (code !in 200..299) {
                 throw IllegalStateException(json.optString("details").ifBlank {
                     when (json.optString("error")) {
-                        "doku_not_configured" -> "DOKU belum dikonfigurasi di server."\n                        "payment_provider_not_configured", "midtrans_not_configured" -> "Midtrans belum dikonfigurasi di server."\n                        "active_payment_provider_mismatch" -> "Masih ada pembayaran aktif melalui gateway lain. Selesaikan atau tunggu transaksi tersebut berakhir sebelum memilih gateway berbeda."
+                        "doku_not_configured" -> "DOKU belum dikonfigurasi di server."
+                        "payment_provider_not_configured", "midtrans_not_configured" -> "Midtrans belum dikonfigurasi di server."
+                        "active_payment_provider_mismatch" -> "Masih ada pembayaran aktif melalui gateway lain. Selesaikan atau tunggu transaksi tersebut berakhir sebelum memilih gateway berbeda."
                         "purchase_required" -> "This skin has not been purchased on this device."
                         "already_owned" -> "This device already owns this skin."
                         "midtrans_expire_permission_required" -> "Agar transaksi otomatis ditutup setelah 15 menit, aktifkan izin 'Expire transaction: Write' pada Access Key Midtrans."
