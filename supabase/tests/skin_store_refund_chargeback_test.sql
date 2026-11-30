@@ -43,16 +43,19 @@ create table private.skin_entitlements (
 );
 
 \ir ../migrations/20261129044836_skin_store_refund_chargeback.sql
+\ir ../migrations/20261130120000_skin_store_doku_provider.sql
 
 insert into private.skin_orders(id,device_id,skin_id,amount,currency,status) values
 ('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',100,'IDR','paid'),
 ('00000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',9.99,'USD','paid'),
-('00000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002',19.99,'USD','pending');
+('00000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002',19.99,'USD','pending'),
+('00000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000003',30000,'IDR','pending');
 
 insert into private.skin_payments(id,order_id,provider,provider_order_id,provider_payment_id,status) values
 ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','midtrans','MT-ORDER-1','MT-TX-1','completed'),
 ('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002','paypal','PP-ORDER-2','PP-CAPTURE-2','completed'),
-('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000003','paypal','PP-ORDER-3',null,'pending');
+('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000003','paypal','PP-ORDER-3',null,'pending'),
+('30000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000004','doku','DOKU-ORDER-4',null,'pending');
 
 insert into private.skin_entitlements(device_id,skin_id,order_id,status) values
 ('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','active');
@@ -123,6 +126,22 @@ begin
   ) then raise exception 'late success notification was not acknowledged idempotently'; end if;
   if exists(select 1 from private.skin_entitlements where order_id='00000000-0000-0000-0000-000000000003') then
     raise exception 'late success notification resurrected a refunded entitlement';
+  end if;
+
+  -- DOKU is accepted as an IDR provider and uses the same idempotent grant/reversal flow.
+  if not public.skin_mark_paid(
+    'doku','DOKU-ORDER-4','DOKU-REQ-4','{"gross_amount":"30000","currency":"IDR"}'::jsonb
+  ) then raise exception 'DOKU paid notification was not accepted'; end if;
+  if (select status from private.skin_orders where id='00000000-0000-0000-0000-000000000004') <> 'paid'
+     or (select status from private.skin_entitlements where order_id='00000000-0000-0000-0000-000000000004') <> 'active' then
+    raise exception 'DOKU payment did not grant the entitlement';
+  end if;
+  if not public.skin_revoke_entitlement(
+    'doku','DOKU-ORDER-4','DOKU-REQ-4','refund',30000,'IDR','{"event":"refund"}'::jsonb
+  ) then raise exception 'DOKU refund was not accepted'; end if;
+  if (select status from private.skin_orders where id='00000000-0000-0000-0000-000000000004') <> 'refunded'
+     or (select status from private.skin_entitlements where order_id='00000000-0000-0000-0000-000000000004') <> 'revoked' then
+    raise exception 'DOKU refund did not revoke entitlement';
   end if;
 
   if has_function_privilege('anon','public.skin_revoke_entitlement(text,text,text,text,numeric,text,jsonb)','EXECUTE')

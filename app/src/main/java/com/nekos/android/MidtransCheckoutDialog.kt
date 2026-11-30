@@ -53,14 +53,15 @@ internal fun isTrustedStoreCheckout(value: String, provider: String): Boolean = 
     val allowedHosts = when (provider.lowercase()) {
         "midtrans" -> setOf("app.midtrans.com", "app.sandbox.midtrans.com")
         "paypal" -> setOf("www.paypal.com", "www.sandbox.paypal.com")
+        "doku" -> setOf("sandbox.doku.com", "jokul.doku.com")
         else -> emptySet()
     }
     uri.scheme?.lowercase() == "https" && host in allowedHosts &&
         uri.userInfo == null && (uri.port == -1 || uri.port == 443)
 }.getOrDefault(false)
 
-internal fun launchPayPalCheckout(context: Context, checkoutUrl: String): Boolean {
-    if (!isTrustedStoreCheckout(checkoutUrl, "paypal")) return false
+internal fun launchExternalStoreCheckout(context: Context, checkoutUrl: String, provider: String): Boolean {
+    if (!isTrustedStoreCheckout(checkoutUrl, provider)) return false
     val uri = Uri.parse(checkoutUrl)
     return runCatching {
         CustomTabsIntent.Builder().build().launchUrl(context, uri)
@@ -100,11 +101,13 @@ internal fun StoreCheckoutDialog(
     var paypalLaunchFailed by remember(checkoutUrl) { mutableStateOf(false) }
     val context = LocalContext.current
     val isPaypal = provider.equals("paypal", ignoreCase = true)
+    val isDoku = provider.equals("doku", ignoreCase = true)
+    val isExternalCheckout = isPaypal || isDoku
     val trustedUrl = remember(checkoutUrl, provider) { isTrustedStoreCheckout(checkoutUrl, provider) }
 
     LaunchedEffect(checkoutUrl, provider, trustedUrl) {
-        if (isPaypal && trustedUrl) {
-            paypalLaunchFailed = !launchPayPalCheckout(context, checkoutUrl)
+        if (isExternalCheckout && trustedUrl) {
+            paypalLaunchFailed = !launchExternalStoreCheckout(context, checkoutUrl, provider)
         }
     }
 
@@ -171,7 +174,7 @@ internal fun StoreCheckoutDialog(
                         )
                         TextButton(onClick = onDismiss) { Text("Tutup") }
                     }
-                } else if (isPaypal) {
+                } else if (isExternalCheckout) {
                     Column(
                         modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
                         verticalArrangement = Arrangement.Center,
@@ -179,17 +182,17 @@ internal fun StoreCheckoutDialog(
                     ) {
                         Text(
                             if (paypalLaunchFailed) {
-                                "NekOS tidak dapat membuka checkout PayPal. Pastikan browser tersedia, lalu coba lagi."
+                                "NekOS tidak dapat membuka checkout $provider. Pastikan browser tersedia, lalu coba lagi."
                             } else {
-                                "Checkout PayPal dibuka di browser. Selesaikan atau batalkan pembayaran di sana, lalu kembali ke NekOS."
+                                "Checkout $provider dibuka di browser. Selesaikan atau batalkan pembayaran di sana, lalu kembali ke NekOS."
                             },
                             color = Color(0xFF34332F),
                             fontSize = 14.sp
                         )
                         if (paypalLaunchFailed) {
                             TextButton(onClick = {
-                                paypalLaunchFailed = !launchPayPalCheckout(context, checkoutUrl)
-                            }) { Text("COBA BUKA PAYPAL LAGI") }
+                                paypalLaunchFailed = !launchExternalStoreCheckout(context, checkoutUrl, provider)
+                            }) { Text("COBA BUKA CHECKOUT LAGI") }
                         } else {
                             TextButton(onClick = onPaymentFinished) {
                                 Text("SUDAH KEMBALI — PERIKSA STATUS")

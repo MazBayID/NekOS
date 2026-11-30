@@ -27,7 +27,9 @@ internal fun PaymentProviderDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    var selectedProvider by remember(skinName) { mutableStateOf("paypal") }
+    var selectedProvider by remember(skinName) { mutableStateOf("doku") }
+    val idrPrice = java.text.NumberFormat.getCurrencyInstance(java.util.Locale("id", "ID"))
+        .apply { maximumFractionDigits = 0 }.format(priceIdr)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("PILIH PEMBAYARAN", fontSize = 16.sp) },
@@ -38,16 +40,18 @@ internal fun PaymentProviderDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    RadioButton(selected = false, onClick = null, enabled = false)
+                    Text("Midtrans · Nonaktif", color = Color(0xFF8A8A8A), fontSize = 14.sp)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     RadioButton(
-                        selected = false,
-                        onClick = null,
-                        enabled = false
+                        selected = selectedProvider == "doku",
+                        onClick = { selectedProvider = "doku" }
                     )
-                    Text(
-                        "Midtrans · Nonaktif",
-                        color = Color(0xFF8A8A8A),
-                        fontSize = 14.sp
-                    )
+                    Text("DOKU · $idrPrice", fontSize = 14.sp)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -62,9 +66,7 @@ internal fun PaymentProviderDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(selectedProvider) }) {
-                Text("LANJUTKAN")
-            }
+            TextButton(onClick = { onConfirm(selectedProvider) }) { Text("LANJUTKAN") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("BATAL") }
