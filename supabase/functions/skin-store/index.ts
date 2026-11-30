@@ -258,7 +258,7 @@ async function createPayment(
 
 
 function dokuRequestTimestamp(date = new Date()) {
-  return date.toISOString().replace(/\\.\\d{3}Z$/, "Z");
+  return date.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 async function dokuDigest(body: string) {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)));
