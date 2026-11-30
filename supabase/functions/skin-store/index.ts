@@ -311,7 +311,7 @@ async function createDokuPayment(order: Record<string, unknown>, orderId: string
     },
     payment:{payment_due_date:15},
     customer:{name:"NekOS Customer"}
-  });
+  },orderId+"-doku-checkout");
   const checkoutUrl=String(response.response.payment.url??"");
   const url=new URL(checkoutUrl);
   const allowedHosts=DOKU_ENV==="production"?["jokul.doku.com"]:["sandbox.doku.com"];
