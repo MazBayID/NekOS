@@ -355,9 +355,15 @@ async function handleDokuWebhook(req: Request) {
   const remoteStatus=String(verified.transaction?.status??verified.status??status).toUpperCase();
   if(["SUCCESS","PAID"].includes(remoteStatus)){
     const granted=await rpc("skin_mark_paid",{p_provider:"doku",p_provider_order_id:invoice,
-      p_provider_payment_id:String(verified.transaction?.transaction_id??verified.transaction_id??invoice),
+      p_provider_payment_id:String(verified.transaction?.original_request_id??invoice),
       p_payload:{gross_amount:amount,currency,invoice_number:invoice,transaction_status:remoteStatus,verified}});
     if(!granted)return fail("entitlement_grant_failed",500);
+  } else if(remoteStatus==="REFUNDED"){
+    const revoked=await rpc("skin_revoke_entitlement",{p_provider:"doku",p_provider_order_id:invoice,
+      p_provider_payment_id:String(verified.transaction?.original_request_id??invoice),
+      p_status:"refund",p_amount:amount,p_currency:currency,
+      p_payload:{...verified,nekos_event_type:"refund"}});
+    if(!revoked)return fail("entitlement_revocation_failed",500);
   } else if(remoteStatus==="EXPIRED"){
     await rpc("skin_update_payment_status",{p_provider:"doku",p_provider_order_id:invoice,p_status:remoteStatus.toLowerCase(),p_payload:verified});
   }
@@ -1145,7 +1151,14 @@ Deno.serve(async(req:Request)=>{
             p_payload:{gross_amount:remoteAmount,currency:"IDR",invoice_number:invoice,transaction_status:transactionStatus,verified}});
           if(!granted)return fail("entitlement_grant_failed",500,origin);
           status=await rpc("skin_order_status",{p_order_id:orderId,p_device_hash:deviceHash});
-        } else if(["FAILED","EXPIRED"].includes(transactionStatus)) {
+        } else if(transactionStatus==="REFUNDED"){
+          const revoked=await rpc("skin_revoke_entitlement",{p_provider:"doku",p_provider_order_id:invoice,
+            p_provider_payment_id:String(verified.transaction?.original_request_id??invoice),
+            p_status:"refund",p_amount:remoteAmount,p_currency:"IDR",
+            p_payload:{...verified,nekos_event_type:"refund"}});
+          if(!revoked)return fail("entitlement_revocation_failed",500,origin);
+          status=await rpc("skin_order_status",{p_order_id:orderId,p_device_hash:deviceHash});
+        } else if(transactionStatus==="EXPIRED"){
           await rpc("skin_update_payment_status",{p_provider:"doku",p_provider_order_id:invoice,
             p_status:transactionStatus.toLowerCase(),p_payload:verified});
           status=await rpc("skin_order_status",{p_order_id:orderId,p_device_hash:deviceHash});
