@@ -27,9 +27,10 @@ internal fun PaymentProviderDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    var selectedProvider by remember(skinName) { mutableStateOf("doku") }
+    var selectedProvider by remember(skinName) { mutableStateOf("paypal") }
     val idrPrice = java.text.NumberFormat.getCurrencyInstance(java.util.Locale("id", "ID"))
         .apply { maximumFractionDigits = 0 }.format(priceIdr)
+    val hasUsdPrice = priceUsd > 0.0
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("PILIH PEMBAYARAN", fontSize = 16.sp) },
@@ -41,17 +42,7 @@ internal fun PaymentProviderDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(selected = false, onClick = null, enabled = false)
-                    Text("Midtrans · Nonaktif", color = Color(0xFF8A8A8A), fontSize = 14.sp)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
-                        selected = selectedProvider == "doku",
-                        onClick = { selectedProvider = "doku" }
-                    )
-                    Text("DOKU · $idrPrice", fontSize = 14.sp)
+                    Text("Midtrans · $idrPrice (segera hadir)", color = Color(0xFF8A8A8A), fontSize = 14.sp)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -59,14 +50,22 @@ internal fun PaymentProviderDialog(
                 ) {
                     RadioButton(
                         selected = selectedProvider == "paypal",
-                        onClick = { selectedProvider = "paypal" }
+                        onClick = { selectedProvider = "paypal" },
+                        enabled = hasUsdPrice
                     )
-                    Text("PayPal · US${String.format(java.util.Locale.US, "%.2f", priceUsd)}", fontSize = 14.sp)
+                    Text(
+                        if (hasUsdPrice) "PayPal · US${String.format(java.util.Locale.US, "%.2f", priceUsd)}"
+                        else "PayPal · harga USD belum tersedia",
+                        color = if (hasUsdPrice) Color.Unspecified else Color(0xFF8A8A8A),
+                        fontSize = 14.sp
+                    )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(selectedProvider) }) { Text("LANJUTKAN") }
+            TextButton(onClick = { onConfirm(selectedProvider) }, enabled = hasUsdPrice) {
+                Text("LANJUTKAN")
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("BATAL") }
