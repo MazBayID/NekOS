@@ -850,7 +850,7 @@ async function handlePaymentSwitch(body:Record<string,unknown>, deviceHash:strin
   const orderId=String(body.order_id??"").trim();
   const requestedProvider=String(body.provider??"").trim().toLowerCase();
   if(!orderId)return fail("invalid_order_id",400,origin);
-  if(!["midtrans","paypal"].includes(requestedProvider))return fail("unsupported_payment_provider",400,origin);
+  if(!["midtrans","paypal","doku"].includes(requestedProvider))return fail("unsupported_payment_provider",400,origin);
 
   const status=await rpc("skin_order_status",{p_order_id:orderId,p_device_hash:deviceHash});
   if(!status)return fail("order_not_found",404,origin);
@@ -1088,6 +1088,38 @@ Deno.serve(async(req:Request)=>{
           status=await rpc("skin_order_status",{p_order_id:orderId,p_device_hash:deviceHash});
         } else if(!paypalApprovalExpired && providerStatus!=="VOIDED") {
           status={...status,provider_status:providerStatus};
+        }
+      }
+      if(status.status==="pending" && activePayment?.provider==="doku") {
+        assertPaymentConfig("doku");
+        const invoice=String(activePayment.provider_order_id??orderId);
+        const target="/orders/v1/status/"+encodeURIComponent(invoice);
+        const requestId=crypto.randomUUID();
+        const timestamp=dokuRequestTimestamp();
+        const signature=await dokuSignature(target,requestId,timestamp);
+        const response=await fetch(DOKU_BASE+target,{method:"GET",headers:{
+          "Client-Id":DOKU_CLIENT_ID,"Request-Id":requestId,"Request-Timestamp":timestamp,
+          "Signature":signature,"Accept":"application/json"
+        }});
+        if(!response.ok)return fail("doku_status_check_failed",503,origin);
+        const verified=await response.json();
+        const remoteInvoice=String(verified.order?.invoice_number??"");
+        const remoteAmount=Number(verified.order?.amount);
+        const transactionStatus=String(verified.transaction?.status??"").toUpperCase();
+        if(remoteInvoice!==invoice||!Number.isSafeInteger(remoteAmount)||remoteAmount!==Number(status.amount))
+          return fail("doku_transaction_mismatch",502,origin);
+        if(transactionStatus==="SUCCESS") {
+          const granted=await rpc("skin_mark_paid",{p_provider:"doku",p_provider_order_id:invoice,
+            p_provider_payment_id:String(verified.transaction?.original_request_id??invoice),
+            p_payload:{gross_amount:remoteAmount,currency:"IDR",invoice_number:invoice,transaction_status:transactionStatus,verified}});
+          if(!granted)return fail("entitlement_grant_failed",500,origin);
+          status=await rpc("skin_order_status",{p_order_id:orderId,p_device_hash:deviceHash});
+        } else if(["FAILED","EXPIRED"].includes(transactionStatus)) {
+          await rpc("skin_update_payment_status",{p_provider:"doku",p_provider_order_id:invoice,
+            p_status:transactionStatus.toLowerCase(),p_payload:verified});
+          status=await rpc("skin_order_status",{p_order_id:orderId,p_device_hash:deviceHash});
+        } else {
+          status={...status,provider_status:transactionStatus||"PENDING"};
         }
       }
       if(status.status==="pending" && activePayment?.provider==="midtrans") {
