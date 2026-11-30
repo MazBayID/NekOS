@@ -270,7 +270,7 @@ async function dokuSignature(target: string, requestId: string, timestamp: strin
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(canonical)));
   return "HMACSHA256=" + btoa(String.fromCharCode(...signature));
 }
-async function dokuRequest(target: string, body: Record<string, unknown>, requestId = crypto.randomUUID()) {
+async function dokuRequest(target: string, body: Record<string, unknown>, requestId: string = crypto.randomUUID()) {
   assertPaymentConfig("doku");
 
   const timestamp = dokuRequestTimestamp();
