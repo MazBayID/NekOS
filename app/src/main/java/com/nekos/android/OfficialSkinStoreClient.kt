@@ -95,7 +95,7 @@ internal object OfficialSkinStoreClient {
                         "already_owned" -> "This device already owns this skin."
                         "midtrans_expire_permission_required" -> "Agar transaksi otomatis ditutup setelah 15 menit, aktifkan izin 'Expire transaction: Write' pada Access Key Midtrans."
                         "midtrans_expire_failed" -> "Midtrans belum berhasil menutup transaksi. Silakan periksa kembali status pembayaran."
-                        "midtrans_status_check_failed" -> "NekOS gagal memeriksa status pembayaran ke Midtrans. Coba lagi beberapa saat."
+                        "doku_status_check_failed" -> "NekOS gagal memeriksa status pembayaran DOKU. Coba lagi beberapa saat."\n                        "midtrans_status_check_failed" -> "NekOS gagal memeriksa status pembayaran ke Midtrans. Coba lagi beberapa saat."
                         "midtrans_cancel_not_confirmed" -> "Midtrans belum mengonfirmasi pembatalan. Periksa status pembayaran sebelum mencoba lagi."
                         "midtrans_cancel_verification_failed" -> "NekOS belum dapat memastikan hasil pembatalan Midtrans. Periksa status pembayaran beberapa saat lagi."
                         else -> json.optString("error").ifBlank { "Store request failed ($code)" }
