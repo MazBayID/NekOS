@@ -913,6 +913,18 @@ async function handlePaymentSwitch(body:Record<string,unknown>, deviceHash:strin
     return json({success:true,free:false,...payment,reused:Boolean(order.reused)},201,origin);
   }
 
+  if(requestedProvider==="doku") {
+    assertPaymentConfig("doku");
+    const order=await rpc("skin_create_order",{p_device_hash:deviceHash,p_skin_id:skinId,p_app_version:String(body.app_version??"").slice(0,32)||null});
+    const newOrderId=String(order.order_id);
+    const newActive=await rpc("skin_active_payment_attempt",{p_order_id:newOrderId});
+    if(newActive) {
+      if(String(newActive.provider)!=="doku")return fail("active_payment_provider_mismatch",409,origin);
+      if(newActive.checkout_url)return json({success:true,free:false,checkout_url:String(newActive.checkout_url),order_id:newOrderId,provider:"doku",reused:true},200,origin);
+    }
+    const payment=await createDokuPayment(order,newOrderId,skin);
+    return json({success:true,free:false,...payment,reused:Boolean(order.reused)},201,origin);
+  }
   assertPaymentConfig("midtrans");
   const order=await rpc("skin_create_order",{
     p_device_hash:deviceHash,p_skin_id:skinId,p_app_version:String(body.app_version??"").slice(0,32)||null
@@ -1023,6 +1035,19 @@ Deno.serve(async(req:Request)=>{
             order_id:orderId,provider:"paypal",provider_order_id:String(active.provider_order_id),reused:true},200,origin);
         }
         const payment=await createPayPalPayment(order,orderId,skin);
+        return json({success:true,free:false,...payment,reused:Boolean(order.reused)},201,origin);
+      }
+      if(provider==="doku") {
+        assertPaymentConfig("doku");
+        const order=await rpc("skin_create_order",{p_device_hash:deviceHash,p_skin_id:skinId,p_app_version:appVersion});
+        const orderId=String(order.order_id);
+        const active=await rpc("skin_active_payment_attempt",{p_order_id:orderId});
+        if(active) {
+          if(String(active.provider)!=="doku")return fail("active_payment_provider_mismatch",409,origin,
+            "Masih ada transaksi aktif melalui "+String(active.provider)+". Selesaikan atau tunggu transaksi tersebut berakhir.");
+          if(active.checkout_url)return json({success:true,free:false,checkout_url:String(active.checkout_url),order_id:orderId,provider:"doku",reused:true},200,origin);
+        }
+        const payment=await createDokuPayment(order,orderId,skin);
         return json({success:true,free:false,...payment,reused:Boolean(order.reused)},201,origin);
       }
       const order=await rpc("skin_create_order",{p_device_hash:deviceHash,p_skin_id:skinId,p_app_version:appVersion});
