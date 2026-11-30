@@ -998,7 +998,8 @@ Deno.serve(async(req:Request)=>{
   }});
   try {
     if(path==="webhook"&&req.method==="POST")return await handleWebhook(req);
-    if(path==="paypal-webhook"&&req.method==="POST")return await handlePayPalWebhook(req);\n    if(path==="doku-webhook"&&req.method==="POST")return await handleDokuWebhook(req);
+    if(path==="paypal-webhook"&&req.method==="POST")return await handlePayPalWebhook(req);
+    if(path==="doku-webhook"&&req.method==="POST")return await handleDokuWebhook(req);
     if(req.method==="GET") {
       const limited=await rateLimit(req,"public_catalog","ip",requestIp(req),60,30,origin);
       if(limited)return limited;
