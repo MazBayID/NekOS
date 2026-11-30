@@ -741,6 +741,8 @@ async function handlePaymentSwitch(body:Record<string,unknown>, deviceHash:strin
   const requestedProvider=String(body.provider??"").trim().toLowerCase();
   if(!orderId)return fail("invalid_order_id",400,origin);
   if(!["midtrans","paypal"].includes(requestedProvider))return fail("unsupported_payment_provider",400,origin);
+  if(requestedProvider==="midtrans")return fail("midtrans_pending_verification",503,origin,
+    "Pembayaran Rupiah melalui Midtrans belum dibuka. Menunggu verifikasi sebelum aktivasi.");
 
   const status=await rpc("skin_order_status",{p_order_id:orderId,p_device_hash:deviceHash});
   if(!status)return fail("order_not_found",404,origin);
@@ -899,8 +901,10 @@ Deno.serve(async(req:Request)=>{
       if(existingAccess) return json({success:true,free:true,owned:true,skin_id:skinId},200,origin);
       if(Number(skin.price_amount)===0) return fail("package_not_available",503,origin);
       if(String(skin.currency)!=="IDR"||!Number.isSafeInteger(Number(skin.price_amount)))return fail("unsupported_price_currency",400,origin);
-      const provider=String(body.provider??"midtrans").trim().toLowerCase();
+      const provider=String(body.provider??"paypal").trim().toLowerCase();
       if(!["midtrans","paypal"].includes(provider))return fail("unsupported_payment_provider",400,origin);
+      if(provider==="midtrans")return fail("midtrans_pending_verification",503,origin,
+        "Pembayaran Rupiah melalui Midtrans belum dibuka. Menunggu verifikasi sebelum aktivasi.");
       if(provider==="paypal") {
         assertPaymentConfig("paypal");
         if(!Number.isFinite(Number(skin.price_usd)) || Number(skin.price_usd)<=0) return fail("paypal_price_not_configured",400,origin);
