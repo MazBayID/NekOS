@@ -30,4 +30,15 @@ class AppIconCacheValidationTest {
     fun rejectsInvalidMaximumDimension() {
         assertFalse(isValidCachedIconDimensions(1, 1, 0))
     }
+
+    @Test
+    fun appIconColorIsDarkenedWithoutChangingAlpha() {
+        val sourceColor = android.graphics.Color.argb(200, 100, 150, 200)
+        val result = darkenAppIconColor(sourceColor)
+
+        assertTrue(android.graphics.Color.alpha(result) == 200)
+        assertTrue(android.graphics.Color.red(result) < 100)
+        assertTrue(android.graphics.Color.green(result) < 150)
+        assertTrue(android.graphics.Color.blue(result) < 200)
+    }
 }
