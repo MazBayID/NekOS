@@ -248,10 +248,10 @@ class AppIconBitmapCache(
         // glyph a little lift while keeping its background fully transparent.
         val alphaMask = iconLayer.extractAlpha()
         val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(56, 0, 0, 0)
-            maskFilter = BlurMaskFilter(3.5f, BlurMaskFilter.Blur.NORMAL)
+            color = Color.argb(72, 0, 0, 0)
+            maskFilter = BlurMaskFilter(4.2f, BlurMaskFilter.Blur.NORMAL)
         }
-        Canvas(output).drawBitmap(alphaMask, 0f, 2f, shadowPaint)
+        Canvas(output).drawBitmap(alphaMask, 0f, 3f, shadowPaint)
         Canvas(output).drawBitmap(iconLayer, 0f, 0f, null)
 
         alphaMask.recycle()
