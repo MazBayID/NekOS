@@ -98,6 +98,8 @@ internal object OfficialSkinStoreClient {
                                                 "midtrans_status_check_failed" -> "NekOS gagal memeriksa status pembayaran ke Midtrans. Coba lagi beberapa saat."
                         "midtrans_cancel_not_confirmed" -> "Midtrans belum mengonfirmasi pembatalan. Periksa status pembayaran sebelum mencoba lagi."
                         "midtrans_cancel_verification_failed" -> "NekOS belum dapat memastikan hasil pembatalan Midtrans. Periksa status pembayaran beberapa saat lagi."
+                        "paypal_order_not_found" -> "PayPal tidak menemukan order ini. Status pembayaran belum dapat dipastikan; jangan lakukan pembayaran ulang dulu. Periksa konfigurasi Sandbox/Live PayPal di server."
+                        "paypal_api_request_failed" -> "PayPal sedang gagal merespons. Status pembayaran belum dapat dipastikan; coba periksa lagi beberapa saat."
                         else -> json.optString("error").ifBlank { "Store request failed ($code)" }
                     }
                 })
