@@ -3,6 +3,7 @@ package com.nekos.android
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -231,14 +232,30 @@ class AppIconBitmapCache(
     }
 
     private fun renderMonochromeIcon(source: Bitmap, tintColorArgb: Int): Bitmap {
-        // Render every bundled icon-pack asset as a white alpha mask. The
-        // transparent canvas keeps the icon frameless and consistent whether
-        // the source is a full app artwork or a catalog glyph.
+        // Keep the active Shared UI Color recognizable, but slightly darker so
+        // the app glyph has more depth without competing with the UI surfaces.
+        val iconColor = darkenAppIconColor(tintColorArgb)
         val output = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            colorFilter = PorterDuffColorFilter(tintColorArgb, PorterDuff.Mode.SRC_IN)
+        val iconLayer = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        val iconBounds = RectF(7f, 7f, 89f, 89f)
+        val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN)
         }
-        Canvas(output).drawBitmap(source, null, RectF(4f, 4f, 92f, 92f), paint)
+
+        Canvas(iconLayer).drawBitmap(source, null, iconBounds, tintPaint)
+
+        // A restrained, blurred shadow under the alpha silhouette gives the
+        // glyph a little lift while keeping its background fully transparent.
+        val alphaMask = iconLayer.extractAlpha()
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(56, 0, 0, 0)
+            maskFilter = BlurMaskFilter(3.5f, BlurMaskFilter.Blur.NORMAL)
+        }
+        Canvas(output).drawBitmap(alphaMask, 0f, 2f, shadowPaint)
+        Canvas(output).drawBitmap(iconLayer, 0f, 0f, null)
+
+        alphaMask.recycle()
+        iconLayer.recycle()
         return output
     }
 
@@ -346,6 +363,17 @@ class AppIconBitmapCache(
     }
 }
 
+
+/** Darken an app icon tint without changing its hue or transparency. */
+internal fun darkenAppIconColor(colorArgb: Int, factor: Float = 0.84f): Int {
+    val amount = factor.coerceIn(0f, 1f)
+    return Color.argb(
+        Color.alpha(colorArgb),
+        (Color.red(colorArgb) * amount).toInt(),
+        (Color.green(colorArgb) * amount).toInt(),
+        (Color.blue(colorArgb) * amount).toInt()
+    )
+}
 
 /**
  * Serializes work per cache key without retaining one Mutex for every app ever seen.
