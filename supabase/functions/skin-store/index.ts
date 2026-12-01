@@ -277,7 +277,7 @@ async function paypalRequest(path: string, init: RequestInit = {}) {
       path, http_status: response.status,
       issue: String(data.name ?? data.error ?? "paypal_api_error")
     }));
-    throw new Error("paypal_api_request_failed");
+    throw new Error(response.status === 404 ? "paypal_order_not_found" : "paypal_api_request_failed");
   }
   return data as Record<string, any>;
 }
@@ -1109,7 +1109,8 @@ Deno.serve(async(req:Request)=>{
       message,
       stack: error instanceof Error ? error.stack : undefined
     }));
-    const status=["midtrans_not_configured","paypal_not_configured","paypal_webhook_not_configured","rate_limit_unavailable"].includes(message)?503:
+    const status=["midtrans_not_configured","paypal_not_configured","paypal_webhook_not_configured","rate_limit_unavailable",
+      "paypal_order_not_found","paypal_api_request_failed"].includes(message)?503:
       message==="already_owned"?409:
       message==="skin_not_found"?404:400;
     return fail(message,status,origin);

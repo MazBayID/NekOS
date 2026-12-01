@@ -139,11 +139,16 @@ internal fun NekOSRoot(
         for (skin in skinsToCheck) {
             if (storeBusySkinId != null) break
             storeBusySkinId = skin.id
-            val result = withContext(Dispatchers.IO) {
-                runCatching { OfficialSkinStoreClient.checkPaymentAndInstall(context, skin) }
-                    .getOrElse { StoreActionResult(false, it.message ?: "Unable to check payment status.") }
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    runCatching { OfficialSkinStoreClient.checkPaymentAndInstall(context, skin) }
+                        .getOrElse { StoreActionResult(false, it.message ?: "Unable to check payment status.") }
+                }
+            } finally {
+                // LaunchedEffect can be cancelled when resumeToken changes or the launcher leaves composition.
+                // Always release the Store action gate so Buy and Install remain usable.
+                storeBusySkinId = null
             }
-            storeBusySkinId = null
             if (result.paymentFailed) {
                 // Ensure the Store UI immediately reflects that this order is terminal.
                 pendingStoreSkinIds = pendingStoreSkinIds - skin.id
@@ -481,11 +486,14 @@ internal fun NekOSRoot(
         storeCheckout = null
         skinPickerScope.launch {
             storeBusySkinId = skin.id
-            val result = withContext(Dispatchers.IO) {
-                runCatching { OfficialSkinStoreClient.checkPaymentAndInstall(context, skin) }
-                    .getOrElse { StoreActionResult(false, it.message ?: "Unable to check payment status.") }
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    runCatching { OfficialSkinStoreClient.checkPaymentAndInstall(context, skin) }
+                        .getOrElse { StoreActionResult(false, it.message ?: "Unable to check payment status.") }
+                }
+            } finally {
+                storeBusySkinId = null
             }
-            storeBusySkinId = null
             if (result.success && result.installedSkinId != null) {
                 installedSkins = withContext(Dispatchers.IO) { skinRepository.listInstalledSkins() }
                 iconCatalogRepository.invalidateSkinCache()
@@ -502,11 +510,14 @@ internal fun NekOSRoot(
         storeCheckout = null
         skinPickerScope.launch {
             storeBusySkinId = skin.id
-            val result = withContext(Dispatchers.IO) {
-                runCatching { OfficialSkinStoreClient.cancelPurchase(context, skin) }
-                    .getOrElse { StoreActionResult(false, it.message ?: "Unable to cancel this purchase.") }
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    runCatching { OfficialSkinStoreClient.cancelPurchase(context, skin) }
+                        .getOrElse { StoreActionResult(false, it.message ?: "Unable to cancel this purchase.") }
+                }
+            } finally {
+                storeBusySkinId = null
             }
-            storeBusySkinId = null
             if (result.success && result.installedSkinId != null) {
                 installedSkins = withContext(Dispatchers.IO) { skinRepository.listInstalledSkins() }
                 iconCatalogRepository.invalidateSkinCache()
@@ -1256,27 +1267,30 @@ internal fun NekOSRoot(
                         }
                     } else if (storeBusySkinId == null) skinPickerScope.launch {
                         storeBusySkinId = skin.id
-                        val result = withContext(Dispatchers.IO) {
-                            runCatching {
-                                if (checkPayment) {
-                                    val status = OfficialSkinStoreClient.checkPaymentAndInstall(context, skin)
-                                    if (!status.success && !status.paymentFailed &&
-                                        status.checkoutUrl.isNullOrBlank() &&
-                                        status.message.contains("belum dikonfirmasi", ignoreCase = true)
-                                    ) {
-                                        // Reuse the existing pending order and retrieve its Snap checkout URL.
-                                        OfficialSkinStoreClient.buy(context, skin)
+                        val result = try {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    if (checkPayment) {
+                                        val status = OfficialSkinStoreClient.checkPaymentAndInstall(context, skin)
+                                        if (!status.success && !status.paymentFailed &&
+                                            status.checkoutUrl.isNullOrBlank() &&
+                                            status.message.contains("belum dikonfirmasi", ignoreCase = true)
+                                        ) {
+                                            // Reuse the existing pending order and retrieve its Snap checkout URL.
+                                            OfficialSkinStoreClient.buy(context, skin)
+                                        } else {
+                                            status
+                                        }
+                                    } else if (skin.owned && skin.price > 0L) {
+                                        OfficialSkinStoreClient.reinstall(context, skin)
                                     } else {
-                                        status
+                                        OfficialSkinStoreClient.buy(context, skin)
                                     }
-                                } else if (skin.owned && skin.price > 0L) {
-                                    OfficialSkinStoreClient.reinstall(context, skin)
-                                } else {
-                                    OfficialSkinStoreClient.buy(context, skin)
-                                }
-                            }.getOrElse { StoreActionResult(false, it.message ?: "Store action failed.") }
+                                }.getOrElse { StoreActionResult(false, it.message ?: "Store action failed.") }
+                            }
+                        } finally {
+                            storeBusySkinId = null
                         }
-                        storeBusySkinId = null
                         if (!result.checkoutUrl.isNullOrBlank()) {
                             storeCheckout = Triple(skin, result.checkoutUrl, result.paymentProvider ?: "midtrans")
                         }
@@ -1494,11 +1508,14 @@ internal fun NekOSRoot(
                     paymentProviderInstallCallback = null
                     if (storeBusySkinId == null) skinPickerScope.launch {
                         storeBusySkinId = skin.id
-                        val result = withContext(Dispatchers.IO) {
-                            runCatching { OfficialSkinStoreClient.buy(context, skin, provider) }
-                                .getOrElse { StoreActionResult(false, it.message ?: "Store action failed.") }
+                        val result = try {
+                            withContext(Dispatchers.IO) {
+                                runCatching { OfficialSkinStoreClient.buy(context, skin, provider) }
+                                    .getOrElse { StoreActionResult(false, it.message ?: "Store action failed.") }
+                            }
+                        } finally {
+                            storeBusySkinId = null
                         }
-                        storeBusySkinId = null
                         if (!result.checkoutUrl.isNullOrBlank()) {
                             storeCheckout = Triple(skin, result.checkoutUrl, result.paymentProvider ?: "midtrans")
                         }
