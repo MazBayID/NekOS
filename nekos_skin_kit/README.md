@@ -7,7 +7,7 @@ All images are white mask + alpha; colors are provided later.
 ## Struktur
 
 ```text
-default_skin/    ###default skin = reference; structure is SAME as zip contents###
+default_skin/    *notes: default skin = reference; structure is SAME as zip contents
 ├── skin.json
 ├── components/
 |   ├── tag_badge/
