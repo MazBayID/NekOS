@@ -63,29 +63,31 @@ default_skin/                     skin bawaan = referensi; struktur SAMA dengan 
 |   |   ├── icon_terminal.webp
 |   |   └── icon_weather.webp
 |   └── ui/
-|   |   ├── icon_heart.webp
-|   |   ├── icon_help.webp
-|   |   ├── icon_arrow_left.webp
-|   |   ├── icon_arrow_right.webp
-|   |   ├── icon_bell.webp
-|   |   ├── icon_bookmark.webp
-|   |   ├── icon_check.webp
-|   |   ├── icon_chevron_down.webp
-|   |   ├── icon_chevron_left.webp
-|   |   ├── icon_chevron_right.webp
-|   |   ├── icon_chevron_up.webp
-|   |   ├── icon_close.webp
-|   |   ├── icon_cloud.webp
-|   |   ├── icon_copy.webp
-|   |   ├── icon_dots_horizontal.webp
-|   |   ├── icon_dots_vertical.webp
-|   |   ├── icon_download.webp
-|   |   ├── icon_drag_handle.webp
-|   |   ├── icon_filter.webp
-|   |   ├── icon_folder.webp
-|   |   ├── icon_gear.webp
-|   |   └──  icon_grid.webp
-├── motifs/
+|       ├── icon_heart.webp
+|       ├── icon_help.webp
+|       ├── icon_arrow_left.webp
+|       ├── icon_arrow_right.webp
+|       ├── icon_bell.webp
+|       ├── icon_bookmark.webp
+|       ├── icon_check.webp
+|       ├── icon_chevron_down.webp
+|       ├── icon_chevron_left.webp
+|       ├── icon_chevron_right.webp
+|       ├── icon_chevron_up.webp
+|       ├── icon_close.webp
+|       ├── icon_cloud.webp
+|       ├── icon_copy.webp
+|       ├── icon_dots_horizontal.webp
+|       ├── icon_dots_vertical.webp
+|       ├── icon_download.webp
+|       ├── icon_drag_handle.webp
+|       ├── icon_filter.webp
+|       ├── icon_folder.webp
+|       ├── icon_gear.webp
+|       └──  icon_grid.webp
+└── motifs/
+    ├── motif_paw.png
+    └── motif_paw@512.png
 
 ## Aturan
 
