@@ -14,9 +14,55 @@ default_skin/                     skin bawaan = referensi; struktur SAMA dengan 
 |   |   ├── badge.json
 |   |   └── badge_cat.webp
 |   ├── tag_frame/
-|   |   ├── tag
+|   |   ├── frame_spritesheet.json
+|   |   └── frame_spritesheet.webp
 |   └── top_frame/
+|       ├── topframe_atlas.json
+|       ├── topframe_formula.json
+|       ├── topframe_spritesheet.png
+|       ├── topframe_spritesheet@2x.png
+|       └── topframe_spritesheet@4x.png
 ├── icon/
+|   ├── tag/
+|   |   ├── icons_index.json
+|   |   ├── icons_index.md
+|   |   ├── icon_alarm_clock.webp
+|   |   ├── icon_bar_chart.webp
+|   |   ├── icon_book.webp
+|   |   ├── icon_brain.webp
+|   |   ├── icon_briefcase.webp
+|   |   ├── icon_calculator.webp
+|   |   ├── icon_calendar.webp
+|   |   ├── icon_camera.webp
+|   |   ├── icon_cart.webp
+|   |   ├── icon_chat.webp
+|   |   ├── icon_cloud.webp
+|   |   ├── icon_code.webp
+|   |   ├── icon_contacts.webp
+|   |   ├── icon_database.webp
+|   |   ├── icon_download.webp
+|   |   ├── icon_film.webp
+|   |   ├── icon_folder.webp
+|   |   ├── icon_gamepad.webp
+|   |   ├── icon_gear_wrench.webp
+|   |   ├── icon_globe.webp
+|   |   ├── icon_google.webp
+|   |   ├── icon_graduation_cap.webp
+|   |   ├── icon_home.webp
+|   |   ├── icon_image.webp
+|   |   ├── icon_location_pin.webp
+|   |   ├── icon_mail.webp
+|   |   ├── icon_medical_cross.webp
+|   |   ├── icon_music_note.webp
+|   |   ├── icon_network.webp
+|   |   ├── icon_newspaper.webp
+|   |   ├── icon_palette.webp
+|   |   ├── icon_running.webp
+|   |   ├── icon_shield.webp
+|   |   ├── icon_star.webp
+|   |   ├── icon_terminal.webp
+|   |   └── icon_weather.webp
+|   └── ui/
 ├── motifs/
 
 ## Aturan
