@@ -1,16 +1,17 @@
-# Fixture zip untuk menguji installer skin
+# Fixture zip for testing the skin installer
 
-Dipakai di unit test installer launcher (lihat `docs/01_PANDUAN_IMPLEMENTASI_LAUNCHER.md` §5) dan untuk mencoba `tools/validate_skin.py`.
+Used in the launcher installer unit test (see `nekos_skin_kit/README.md`) and to test `tools/validate_skin.py`.
 
-| File | Isi | Hasil yang diharapkan |
+| File | Contents | Expected result |
 |---|---|---|
-| `ok_default.zip` | skin bawaan lengkap (`default-2.0.0`) | lolos validator. **id `default` dicadangkan** untuk skin bawaan APK, jadi installer sebaiknya menolak impor dengan id ini; berkas ini untuk uji validator/ukuran, bukan untuk diimpor |
-| `ok_partial.zip` | skin parsial: badge + `icon_brain` + `icon_gear` | diterima; aset lain jatuh ke bawaan |
-| `bad_slip.zip` | entri `../evil.json` | ditolak (zip-slip) |
-| `bad_ext.zip` | `run.sh`, `classes.dex` | ditolak (ekstensi) |
-| `bad_wrap.zip` | `skin.json` di dalam folder pembungkus | ditolak (tidak ada skin.json di root) |
-| `bad_link.zip` | entri symlink | ditolak/diabaikan; tidak boleh pernah mengikuti link |
-| `bad_bomb.zip` | satu berkas 40 MB nol (±40 KB terkompresi) | ditolak (melebihi batas setelah dibaca) |
-| `bad_icons.zip` | ikon berwarna, ukuran salah, nama numerik, manifest menunjuk berkas yang tidak ada | ikon salah ditolak/fallback; tidak crash |
+| `ok_default.zip` | Full default skin (`default-2.0.0`) | Passed validator. **The `default` ID is reserved** for the APK's default skin, so the installer can use it.
+validator/size, not for import |
+| `ok_partial.zip` | partial skin: badge + `icon_brain` + `icon_gear` | accepted; other assets fall to default |
+| `bad_slip.zip` | `../evil.json` entry | rejected 
+| `bad_ext.zip` | `run.sh`, `classes.dex` | rejected (extension) |
+| `bad_wrap.zip` | `skin.json` inside wrapper folder | rejected (no skin.json in root) |
+| `bad_link.zip` | symlink entry | rejected/ignored; Never follow links |
+| `bad_bomb.zip` | one 40 MB zero file (±40 KB compressed) | rejected (exceeded limit after reading) |
+| `bad_icons.zip` | colored icons, wrong size, number name, manifest points to non-existent file | wrong icon rejected/fallback; no crash |
 
-Cek dengan validator: `python3 -I tools/validate_skin.py tests/fixtures/<file>.zip`.
+Check with validator: `python3 -I tools/validate_skin.py tests/fixtures/<file>.zip`.Check with validator: `python3 -I tools/validate_skin.py tests/fixtures/<file>.zip`.
