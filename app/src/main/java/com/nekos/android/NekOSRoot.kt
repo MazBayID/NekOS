@@ -1,6 +1,8 @@
 package com.nekos.android
 
 import android.content.Context
+import android.app.Activity
+import android.app.WallpaperManager
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.content.Intent
@@ -461,7 +463,22 @@ internal fun NekOSRoot(
             iconBitmapCache.configureForAppCount(apps.size)
         }
     }
+    var pendingWallpaperPath by remember { mutableStateOf<String?>(null) }
     val wallpaperPickerScope = rememberCoroutineScope()
+    val systemWallpaperSetter = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val savedPath = pendingWallpaperPath
+        pendingWallpaperPath = null
+        if (result.resultCode == Activity.RESULT_OK && savedPath != null) {
+            wallpaperPath = savedPath
+            wallpaperRevision++
+            preferences.edit().putString("home_wallpaper_path", savedPath).apply()
+            Toast.makeText(context, "System and NekOS Home Screen wallpaper updated", Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(context, "Wallpaper change cancelled", Toast.LENGTH_SHORT).show()
+        }
+    }
     val wallpaperPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -471,22 +488,15 @@ internal fun NekOSRoot(
                     saveHomeWallpaper(context, uri)
                 }
                 if (savedPath != null) {
-                    wallpaperPath = savedPath
-                    wallpaperRevision++
-                    preferences.edit().putString("home_wallpaper_path", savedPath).apply()
-
-                    val appliedToSystem = withContext(Dispatchers.IO) {
-                        applyHomeWallpaperToSystem(context, savedPath)
+                    runCatching {
+                        val intent = WallpaperManager.getInstance(context)
+                            .getCropAndSetWallpaperIntent(uri)
+                        pendingWallpaperPath = savedPath
+                        systemWallpaperSetter.launch(intent)
+                    }.onFailure {
+                        pendingWallpaperPath = null
+                        Toast.makeText(context, "Unable to open Android wallpaper settings", Toast.LENGTH_LONG).show()
                     }
-                    Toast.makeText(
-                        context,
-                        if (appliedToSystem) {
-                            "Home Screen wallpaper updated"
-                        } else {
-                            "NekOS wallpaper updated, but Android system wallpaper could not be changed"
-                        },
-                        Toast.LENGTH_LONG
-                    ).show()
                 } else {
                     Toast.makeText(context, "Unable to use this image", Toast.LENGTH_SHORT).show()
                 }
