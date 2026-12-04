@@ -1,6 +1,7 @@
 package com.nekos.android
 
 import android.content.Context
+import android.app.WallpaperManager
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -155,6 +156,23 @@ internal fun loadHomeWallpaper(context: Context, path: String): androidx.compose
             )?.asImageBitmap()
         }
     }.getOrNull()
+
+internal fun applyHomeWallpaperToSystem(context: Context, path: String): Boolean = runCatching {
+    val file = File(path)
+    require(file.parentFile?.canonicalFile == context.filesDir.canonicalFile)
+    require(file.name == HOME_WALLPAPER_FILE && file.isFile)
+
+    val wallpaperManager = context.getSystemService(WallpaperManager::class.java)
+    file.inputStream().use { input ->
+        wallpaperManager.setStream(
+            input,
+            null,
+            true,
+            WallpaperManager.FLAG_SYSTEM
+        )
+    }
+    true
+}.getOrDefault(false)
 
 internal fun clearHomeWallpaper(context: Context) {
     File(context.filesDir, HOME_WALLPAPER_FILE).delete()
