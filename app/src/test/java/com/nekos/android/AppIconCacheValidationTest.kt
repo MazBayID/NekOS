@@ -33,12 +33,12 @@ class AppIconCacheValidationTest {
 
     @Test
     fun appIconColorIsDarkenedWithoutChangingAlpha() {
-        val sourceColor = android.graphics.Color.argb(200, 100, 150, 200)
+        val sourceColor = (200 shl 24) or (100 shl 16) or (150 shl 8) or 200
         val result = darkenAppIconColor(sourceColor)
 
-        assertTrue(android.graphics.Color.alpha(result) == 200)
-        assertTrue(android.graphics.Color.red(result) < 100)
-        assertTrue(android.graphics.Color.green(result) < 150)
-        assertTrue(android.graphics.Color.blue(result) < 200)
+        assertTrue((result ushr 24 and 0xFF) == 200)
+        assertTrue((result ushr 16 and 0xFF) < 100)
+        assertTrue((result ushr 8 and 0xFF) < 150)
+        assertTrue((result and 0xFF) < 200)
     }
 }

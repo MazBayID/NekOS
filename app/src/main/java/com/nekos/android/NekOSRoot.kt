@@ -1,6 +1,8 @@
 package com.nekos.android
 
 import android.content.Context
+import android.app.Activity
+import android.app.WallpaperManager
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.content.Intent
@@ -43,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -461,19 +464,51 @@ internal fun NekOSRoot(
             iconBitmapCache.configureForAppCount(apps.size)
         }
     }
+    var pendingWallpaperPath by rememberSaveable { mutableStateOf<String?>(null) }
     val wallpaperPickerScope = rememberCoroutineScope()
+    val systemWallpaperSetter = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val stagedPath = pendingWallpaperPath
+        pendingWallpaperPath = null
+        if (result.resultCode == Activity.RESULT_OK && stagedPath != null) {
+            val committedPath = commitStagedHomeWallpaper(context, stagedPath)
+            if (committedPath != null) {
+                wallpaperPath = committedPath
+                wallpaperRevision++
+                preferences.edit().putString("home_wallpaper_path", committedPath).apply()
+                Toast.makeText(context, "System and NekOS Home Screen wallpaper updated", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(context, "System wallpaper updated, but NekOS could not save its copy", Toast.LENGTH_LONG).show()
+            }
+        } else {
+            discardStagedHomeWallpaper(context, stagedPath)
+            Toast.makeText(context, "Wallpaper change cancelled", Toast.LENGTH_SHORT).show()
+        }
+    }
     val wallpaperPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             wallpaperPickerScope.launch {
-                val savedPath = withContext(Dispatchers.IO) {
-                    saveHomeWallpaper(context, uri)
+                val intent = runCatching {
+                    WallpaperManager.getInstance(context).getCropAndSetWallpaperIntent(uri)
+                }.getOrElse {
+                    Toast.makeText(context, "Unable to open Android wallpaper settings", Toast.LENGTH_LONG).show()
+                    return@launch
                 }
-                if (savedPath != null) {
-                    wallpaperPath = savedPath
-                    wallpaperRevision++
-                    preferences.edit().putString("home_wallpaper_path", savedPath).apply()
+                val stagedPath = withContext(Dispatchers.IO) {
+                    stageHomeWallpaper(context, uri)
+                }
+                if (stagedPath != null) {
+                    pendingWallpaperPath = stagedPath
+                    runCatching {
+                        systemWallpaperSetter.launch(intent)
+                    }.onFailure {
+                        pendingWallpaperPath = null
+                        discardStagedHomeWallpaper(context, stagedPath)
+                        Toast.makeText(context, "Unable to open Android wallpaper settings", Toast.LENGTH_LONG).show()
+                    }
                 } else {
                     Toast.makeText(context, "Unable to use this image", Toast.LENGTH_SHORT).show()
                 }

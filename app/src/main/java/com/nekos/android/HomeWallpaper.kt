@@ -64,9 +64,9 @@ internal fun isValidHomeWallpaperDimensions(width: Int, height: Int): Boolean =
         height > 0 &&
         width.toLong() * height.toLong() <= 100_000_000L
 
-internal fun saveHomeWallpaper(context: Context, source: Uri): String? = runCatching {
-    val target = File(context.filesDir, HOME_WALLPAPER_FILE)
+internal fun stageHomeWallpaper(context: Context, source: Uri): String? = runCatching {
     val temporary = File(context.filesDir, HOME_WALLPAPER_TEMP_FILE)
+    temporary.delete()
 
     context.contentResolver.openInputStream(source)?.use { input ->
         temporary.outputStream().use { output ->
@@ -92,6 +92,18 @@ internal fun saveHomeWallpaper(context: Context, source: Uri): String? = runCatc
         "Selected file is not a supported image or its dimensions are too large"
     }
 
+    temporary.absolutePath
+}.getOrElse {
+    File(context.filesDir, HOME_WALLPAPER_TEMP_FILE).delete()
+    null
+}
+
+internal fun commitStagedHomeWallpaper(context: Context, stagedPath: String): String? = runCatching {
+    val temporary = File(stagedPath)
+    require(temporary.parentFile?.canonicalFile == context.filesDir.canonicalFile)
+    require(temporary.name == HOME_WALLPAPER_TEMP_FILE && temporary.isFile && temporary.length() > 0L)
+
+    val target = File(context.filesDir, HOME_WALLPAPER_FILE)
     try {
         Files.move(
             temporary.toPath(),
@@ -100,8 +112,6 @@ internal fun saveHomeWallpaper(context: Context, source: Uri): String? = runCatc
             StandardCopyOption.ATOMIC_MOVE
         )
     } catch (_: Exception) {
-        // Some filesystems do not support atomic replacement. Fall back to a
-        // regular replacement rather than failing a valid wallpaper selection.
         Files.move(
             temporary.toPath(),
             target.toPath(),
@@ -112,6 +122,18 @@ internal fun saveHomeWallpaper(context: Context, source: Uri): String? = runCatc
 }.getOrElse {
     File(context.filesDir, HOME_WALLPAPER_TEMP_FILE).delete()
     null
+}
+
+internal fun discardStagedHomeWallpaper(context: Context, stagedPath: String?) {
+    if (stagedPath == null) return
+    runCatching {
+        val staged = File(stagedPath)
+        if (staged.parentFile?.canonicalFile == context.filesDir.canonicalFile &&
+            staged.name == HOME_WALLPAPER_TEMP_FILE
+        ) {
+            staged.delete()
+        }
+    }
 }
 
 internal fun loadHomeWallpaper(context: Context, path: String): androidx.compose.ui.graphics.ImageBitmap? =
