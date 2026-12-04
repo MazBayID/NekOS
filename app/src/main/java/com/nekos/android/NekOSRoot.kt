@@ -474,6 +474,19 @@ internal fun NekOSRoot(
                     wallpaperPath = savedPath
                     wallpaperRevision++
                     preferences.edit().putString("home_wallpaper_path", savedPath).apply()
+
+                    val appliedToSystem = withContext(Dispatchers.IO) {
+                        applyHomeWallpaperToSystem(context, savedPath)
+                    }
+                    Toast.makeText(
+                        context,
+                        if (appliedToSystem) {
+                            "Home Screen wallpaper updated"
+                        } else {
+                            "NekOS wallpaper updated, but Android system wallpaper could not be changed"
+                        },
+                        Toast.LENGTH_LONG
+                    ).show()
                 } else {
                     Toast.makeText(context, "Unable to use this image", Toast.LENGTH_SHORT).show()
                 }
