@@ -367,12 +367,15 @@ class AppIconBitmapCache(
 /** Darken an app icon tint without changing its hue or transparency. */
 internal fun darkenAppIconColor(colorArgb: Int, factor: Float = 0.84f): Int {
     val amount = factor.coerceIn(0f, 1f)
-    return Color.argb(
-        Color.alpha(colorArgb),
-        (Color.red(colorArgb) * amount).toInt(),
-        (Color.green(colorArgb) * amount).toInt(),
-        (Color.blue(colorArgb) * amount).toInt()
-    )
+    val alpha = colorArgb ushr 24 and 0xFF
+    val red = colorArgb ushr 16 and 0xFF
+    val green = colorArgb ushr 8 and 0xFF
+    val blue = colorArgb and 0xFF
+
+    return (alpha shl 24) or
+        ((red * amount).toInt() shl 16) or
+        ((green * amount).toInt() shl 8) or
+        (blue * amount).toInt()
 }
 
 /**
